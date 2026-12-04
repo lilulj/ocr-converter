@@ -1,0 +1,25 @@
+# Only source, documentation and small design assets belong in Git.
+__pycache__/
+*.py[cod]
+node_modules/
+desktop_build/
+desktop_dist/
+runtime_seed/
+交付/
+build_installer*.log
+python-*-embed-*.zip
+vc_redist.x64.exe
+中文表格样张.png
+*.review.json
+*.log
+desktop_electron/assets/*
+!desktop_electron/assets/ocr-icon.ico
+!desktop_electron/assets/ocr-icon.png
+
+# Retired prototypes and local-only acceptance material.
+desktop_app.py
+web_app.py
+start_local.py
+templates/
+启动转换器.cmd
+桌面版验收记录.md

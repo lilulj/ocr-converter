@@ -1,0 +1,20 @@
+# OCR 转换器
+
+Windows 10/11 x64 离线桌面工具。将 PDF、扫描件和图片转换为可编辑的 Word、Excel、PPT、TXT，另提供图片合成 PDF、PDF 导出图片、可搜索 PDF 和 PDF 页面提取。安装包内含运行时与 OCR 模型，使用时无需互联网。
+
+## 下载与使用
+
+安装包放在 [Releases](https://github.com/lilulj/ocr-converter/releases)。安装时可选择盘符和目录，但安装路径请使用英文、数字等 ASCII 字符。详细操作见 [使用说明](README_交付.md)。
+
+> 扫描件转 Word 同时输出可编辑版和原样对照版。前者方便修改，需核对 OCR 文字与版式；后者逐页保留画面，整页图像不可逐项编辑。程序无法同时保证扫描件的内容完全正确、外观完全一致且所有元素均可编辑。
+
+## 项目结构
+
+- `desktop_electron/`：桌面界面、进度显示、批量任务调度和图标。
+- `worker_cli.py`：离线 Python 转换入口，通过标准输出发送进度事件。
+- `rebuild_mvp.py`、`layout_rebuild.py`、`appearance_word.py`：PDF/图片到 Word、Excel 和对照版 Word。
+- `ppt_tasks.py`、`text_tasks.py`、`pdf_tasks.py`：其他转换功能。
+- `installer.iss`：Inno Setup 安装脚本。
+- [`docs/交接文档.md`](docs/交接文档.md)：构建输入、发布步骤、验收范围、故障定位与待办。
+
+源码仓库不包含约 1.3 GB 的安装包、Python 运行时、第三方库、OCR 模型和构建缓存。安装包作为 Release 附件单独发布。公开源码不等于授予再分发许可；第三方依赖按各自许可证使用，商业分发前尤其要核对 PyMuPDF 与 Inno Setup 的授权。
