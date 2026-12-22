@@ -71,6 +71,15 @@ module.exports=async function({window,js,wait,run,fixture,setSelection}){
   const result=await js("({count:document.querySelector('#fileList').children.length,scroll:document.querySelector('#fileList').scrollHeight>document.querySelector('#fileList').clientHeight,minRow:Math.min(...Array.from(document.querySelectorAll('#fileList li'),e=>e.getBoundingClientRect().height)),maxTitle:Math.max(...Array.from(document.querySelectorAll('[title]'),e=>e.title.length))})");
   if(result.count!==80||!result.scroll||result.minRow<34||result.maxTitle>40)throw Error(JSON.stringify(result));
   check(await geometry());
+  const listWidth=await js("document.querySelector('#fileList').clientWidth");
+  for(const theme of ['classic','sage','sand','mist','lavender','rose','night','graphite','pine','plum']){
+   await js(`document.body.dataset.workbenchTheme=${JSON.stringify(theme)};document.querySelector('#fileList').scrollTop=document.querySelector('#fileList').scrollHeight`);
+   const bottom=await js("(()=>{const e=document.querySelector('#fileList'),r=e.getBoundingClientRect(),last=e.lastElementChild.getBoundingClientRect();return {width:e.clientWidth,scrolled:e.scrollTop>0,reachedEnd:Math.abs(e.scrollHeight-e.clientHeight-e.scrollTop)<2,lastVisible:last.bottom<=r.bottom+1 && last.top>=r.top,horizontal:e.scrollWidth>e.clientWidth}})()");
+   if(bottom.width!==listWidth||!bottom.scrolled||!bottom.reachedEnd||!bottom.lastVisible||bottom.horizontal)throw Error('List scroll/width failed in '+theme+': '+JSON.stringify(bottom));
+   check(await geometry());
+  }
+  await js("document.body.dataset.workbenchTheme='classic';document.querySelector('#fileList').scrollTop=0");
+  if(captures)fs.writeFileSync(path.join(captures,'滚动条预览.png'),(await window.webContents.capturePage()).toPNG());
   await js("document.querySelector('#fileList li button').click()");
   if(!await js("document.querySelector('#fileList').children.length===79"))throw Error('Remove did not update list');
  });

@@ -36,12 +36,19 @@
     "source_sha256": {
       "desktop_electron/index.html": "b0217ea72218f50ac1563a321440ce5f70efc3821856a948cb67bef9593c0399",
       "desktop_electron/renderer.js": "86e4df7fc0d0e30172125f2611839b1ef5a97df4b5ec236f3efe38aa4df2e8aa",
-      "desktop_electron/style.css": "47a803a45e830d611ce34498b441b721604030a1404ba906599ac03e142baa3f",
-      "desktop_electron/workbench-theme.css": "623babdb89f84954fd92aa7ad267452a8062e8099f63f0f89adcaf056a48350b",
+      "desktop_electron/style.css": "e3f9d3d235b3a529c21ba417dcc779d970c49207a8c3de72923539666a79b31d",
+      "desktop_electron/workbench-theme.css": "ecd8248c14611d76f865cbd52e43e6c3129306a30cc808a7cac2c0c2f0270c38",
       "tests/renderer.test.cjs": "a86ef10c1750583e505b8d855eaec87f25f8dd0d8c87293c9ee3c00c36282302",
-      "tests/interface_checks.cjs": "69b48c1d51c735a30ddc7b30c58117b542d007d70aec1148ff778769b8711123",
+      "tests/interface_checks.cjs": "f99c0fae0765023adfa01562f22565daff727f08013f9500959920335369ec4f",
       "tests/electron_driver.cjs": "1d5fcda18e747f68a51c8e498a149f1ba9be327f4c38662382271516a4e56b18",
       "tests/electron_smoke.cjs": "4111ed07c9f659384d66ecaeb0c42c175a59f0600c6d524066cef24e82fe2904"
+    },
+    "latest_change_verification": {
+      "change": "Theme-aware native scrollbar styling and stable scroll panes",
+      "actual_electron_and_layout_checks": 20,
+      "failed": 0,
+      "desktop_and_renderer_rerun": false,
+      "expanded_existing_check": "80 files: all ten themes, scroll to last item, stable content width, no horizontal overflow"
     }
   }
 }

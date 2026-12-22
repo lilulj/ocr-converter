@@ -132,6 +132,9 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--gold-dark
 .text-result pre, .error-details pre { max-height: 100px; padding: 8px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid var(--line); border-radius: 5px; color: var(--ink); background: var(--paper-2); font: 12px/1.6 Consolas, "Microsoft YaHei UI", monospace; }
 .text-result small, .error-details { color: var(--muted); font-size: 11px; }
 .error-details summary { color: var(--gold-dark); cursor: pointer; }
+/* Reserve the same gutter before/after overflow; only top-level panes stop chaining. */
+.review-note, .text-result pre, .error-details pre { scrollbar-gutter: stable; }
+.mode-tabs, .source-body, .progress-card, .theme-dialog { overscroll-behavior-y: contain; }
 .theme-dialog { width: min(700px, calc(100vw - 40px)); max-height: calc(100vh - 48px); overflow-x: hidden; scrollbar-gutter: stable; }
 .theme-dialog::backdrop, .close-modal::backdrop { background: var(--modal-overlay); }
 .theme-dialog-header { flex: none; align-items: center; }
