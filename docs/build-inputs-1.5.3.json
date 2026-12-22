@@ -1,0 +1,35 @@
+{
+  "version": "1.5.3",
+  "source_sha256": {
+    "worker_cli.py": "db87ef275a50efbc0760457c781ee8ff9d425184cd512e055fa2bf16e66716ed",
+    "rebuild_mvp.py": "0ab9eacc1d01f85e0c0efe8419eb9edab9160ea864fc7df2010dabc1f9d5560a",
+    "layout_rebuild.py": "f63d240cc8b9bc60eda36b6c59e913355c04571eff14acf4b58283dbae8612a2",
+    "pdf_tasks.py": "3f6ac1df8310efe38c9d7aa165e7fcdf0fbc60724b9b8c53778d499927ac3ec7",
+    "ppt_tasks.py": "2499619db7f340efb1c3dd3238d74945cd4d3992e83303b87c6289d1d004a5d2",
+    "text_tasks.py": "d626729059df85d8909b7512659219b5674d06bbdab720b222cab85abd293073",
+    "document_enhance.py": "4e4cd33a63345a2a16d60374286d03335b94f8677bf3bd41f9af276254a2a114",
+    "appearance_word.py": "9f8c46180cbe8c185f956fc48c3e4ca60b0996fe6ae6cb7abcd608c434c771d5",
+    "desktop_electron/main.js": "ab06a3faba886edd657993e0b5c144be99b1be99332f9b06bef02ccd7118234e",
+    "desktop_electron/preload.js": "e029832115a9767b5537948006156692c77d097277e1193067b3d6fa9f2f2716",
+    "desktop_electron/renderer.js": "c927316c7ff9a0ee1f2d5a34f8ecff1933b2fff6bffa6badb3b4e5ae4c245582",
+    "desktop_electron/index.html": "af1125f3e9d23e7e37616a14dd13f1034eeaac553282b0c5624aa6a8a05a8480",
+    "desktop_electron/style.css": "e3f9d3d235b3a529c21ba417dcc779d970c49207a8c3de72923539666a79b31d",
+    "desktop_electron/workbench-theme.css": "ecd8248c14611d76f865cbd52e43e6c3129306a30cc808a7cac2c0c2f0270c38",
+    "desktop_electron/workbench-theme.js": "329e6e60ea87b01720f37384c992283365747595788cde17a364b479f033e3b9",
+    "desktop_electron/package.json": "8dc102ab1a5ab9ed3186e932843594b3ba162cbafe2b598c9521d3500f184f03",
+    "installer.iss": "625071ad7f6e1e5e89b9fa8b5728476369623708d98b4c15144f65406840c6fc",
+    "README_交付.md": "4253af9d63adf47dc2743d6a8d32956aa84005ac9967cffdcc576c8796395622",
+    "scripts/start-dev.ps1": "630d29d4b7cb4839b409b88795c1f19937e3511879451aa8b9ec55766ee36211",
+    "启动本地测试.cmd": "682024fa6b33e71c65c8430e3bbb155e7fd49bfa43590427ba44540deb83a5c1"
+  },
+  "backend_unchanged_from_1_5_2": [
+    "worker_cli.py",
+    "rebuild_mvp.py",
+    "layout_rebuild.py",
+    "pdf_tasks.py",
+    "ppt_tasks.py",
+    "text_tasks.py",
+    "document_enhance.py",
+    "appearance_word.py"
+  ]
+}

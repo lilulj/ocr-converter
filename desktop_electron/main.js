@@ -16,7 +16,6 @@ let workerProc = null;
 let currentJob = null;
 let nextJobId = 1;
 let lastTextOutput = '';
-let closeBehavior = 'quit';
 let forceQuit = false;
 
 function rootDir() {
@@ -135,7 +134,6 @@ function writePrefs(patch) {
     const pending = prefsPath() + '.tmp';
     fs.writeFileSync(pending, JSON.stringify(next, null, 2), 'utf8');
     fs.renameSync(pending, prefsPath());
-    closeBehavior = next.closeAction === 'minimize' ? 'minimize' : 'quit';
   } catch { /* Ignore disk write errors */ }
 }
 
@@ -280,11 +278,8 @@ function createWindow() {
       }
       return;
     }
-    if (closeBehavior === 'minimize') {
-      event.preventDefault();
-      window.minimize();
-      return;
-    }
+    // Alt+F4 / taskbar close always quits (escape hatch); the remembered
+    // minimize choice applies only to the in-app × button.
     if (currentJob) {
       const choice = dialog.showMessageBoxSync(window, {
         type: 'warning', buttons: ['继续转换', '退出并中止'], defaultId: 0, cancelId: 0,
@@ -303,7 +298,6 @@ const ownsInstance = app.requestSingleInstanceLock();
 if (!ownsInstance) app.quit();
 else app.whenReady().then(() => {
   app.setAppUserModelId('cn.llmood.ocrconverter');
-  closeBehavior = readPrefs().closeAction === 'minimize' ? 'minimize' : 'quit';
   createWindow();
 });
 app.on('second-instance', () => {
@@ -336,7 +330,8 @@ ipcMain.handle('ocr:set-prefs', (_event, patch) => {
 });
 ipcMain.handle('ocr:get-close-preference', () => {
   const val = readPrefs().closeAction;
-  return val === 'minimize' ? 'minimize' : 'quit';
+  // '' = not remembered: the renderer asks every time.
+  return ['minimize', 'quit'].includes(val) ? val : '';
 });
 ipcMain.handle('ocr:close-action', (_event, payload) => {
   const action = payload?.action === 'minimize' ? 'minimize' : 'quit';

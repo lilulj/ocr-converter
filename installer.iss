@@ -9,7 +9,7 @@
 [Setup]
 AppId={{78DD7F4A-3F04-42AC-BF71-881D274B76B2}
 AppName=OCR转换器
-AppVersion=1.5.2
+AppVersion=1.5.3
 AppPublisher=OCR转换器
 DefaultDirName={autopf}\OCRConverter
 DefaultGroupName=OCR转换器
@@ -19,7 +19,7 @@ PrivilegesRequired=admin
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir={#AppSource}\交付
-OutputBaseFilename=OCR转换器-离线安装包-1.5.2
+OutputBaseFilename=OCR转换器-离线安装包-1.5.3
 Compression=lzma2/fast
 SolidCompression=no
 DiskSpanning=no

@@ -1,4 +1,4 @@
-param([switch]$CheckOnly)
+﻿param([switch]$CheckOnly)
 $ErrorActionPreference = 'Stop'
 $project = Split-Path -Parent $PSScriptRoot
 try {
@@ -27,11 +27,23 @@ try {
     $env:PYTHONIOENCODING = 'utf-8'
     $env:PYTHONPATH = $project
     Push-Location $project
-    try {
-        & $python -c "import paddle, paddleocr, cv2; from rebuild_mvp import model_options; from document_enhance import enhance; model_options(); print('Local runtime and models OK')"
-        if ($LASTEXITCODE -ne 0) { throw 'Python dependencies or models failed to load.' }
-    } finally { Pop-Location }
-    if ($CheckOnly) { Write-Output 'Check passed. No installer or application was launched.'; exit 0 }
+    if ($CheckOnly) {
+        # Full dependency/model import is slow (~10 s) and noisy; run it only on demand.
+        try {
+            $env:PYTHONWARNINGS = 'ignore'
+            # Windows PowerShell treats native stderr as ErrorRecords, even for
+            # successful imports. Decide success from Python's exit code only.
+            $previousErrorPreference = $ErrorActionPreference
+            try {
+                $ErrorActionPreference = 'Continue'
+                & $python -c "import paddle, paddleocr, cv2; from rebuild_mvp import model_options; from document_enhance import enhance; model_options(); print('Local runtime and models OK')" 2>$null
+                $dependencyExitCode = $LASTEXITCODE
+            } finally { $ErrorActionPreference = $previousErrorPreference }
+            if ($dependencyExitCode -ne 0) { throw 'Python dependencies or models failed to load.' }
+        } finally { Pop-Location }
+        Write-Output 'Check passed. No installer or application was launched.'; exit 0
+    }
+    Pop-Location
     $testExe = Join-Path $electronDir 'OCRConverter.exe'
     $alreadyRunning = Get-CimInstance Win32_Process -Filter "Name='OCRConverter.exe'" |
         Where-Object { $_.ExecutablePath -eq $testExe }
@@ -55,5 +67,9 @@ try {
     Write-Output 'Local test app started. Restart using this launcher after editing source.'
 } catch {
     Write-Host $_.Exception.Message -ForegroundColor Red
+    if (-not $CheckOnly) {
+        Add-Type -AssemblyName System.Windows.Forms
+        [System.Windows.Forms.MessageBox]::Show("OCR 转换器本地启动失败：`n`n$($_.Exception.Message)", 'OCR 转换器', 'OK', 'Error') | Out-Null
+    }
     exit 1
 }

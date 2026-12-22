@@ -457,7 +457,7 @@ for (const button of document.querySelectorAll('[data-window]')) {
 
 const closeDialog = $('#closeDialog');
 const rememberClose = $('#rememberClose');
-let rememberedCloseAction = 'quit';
+let rememberedCloseAction = '';
 
 function openCloseModal() {
   rememberClose.checked = ['minimize', 'quit'].includes(rememberedCloseAction);
@@ -471,7 +471,7 @@ async function handleCloseClick(forcePrompt) {
   if (!forcePrompt) {
     try {
       const fresh = await window.ocr.getClosePreference();
-      rememberedCloseAction = fresh === 'minimize' ? 'minimize' : 'quit';
+      rememberedCloseAction = ['minimize', 'quit'].includes(fresh) ? fresh : '';
     } catch { /* use cached */ }
   }
   if (!forcePrompt && !running && rememberedCloseAction === 'minimize') {
@@ -487,7 +487,7 @@ async function handleCloseClick(forcePrompt) {
 
 async function executeCloseChoice(action) {
   const remember = rememberClose.checked;
-  rememberedCloseAction = remember ? action : 'quit';
+  rememberedCloseAction = remember ? action : '';
   closeDialog.close();
   await window.ocr.closeAction(action, remember);
 }

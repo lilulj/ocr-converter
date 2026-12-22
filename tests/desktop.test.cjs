@@ -63,16 +63,17 @@ async function harness(t, prefs = {}, ownsLock = true, realWorker = false) {
   return {root,app,windows,notifications,procs,dialog,invoke,send,fixture,complete,copied:()=>copied,readPrefs:()=>JSON.parse(fs.readFileSync(path.join(root,'prefs/prefs.json'),'utf8'))};
 }
 
-test('default close quits without asking; saved minimize applies to system close',async t=>{
- const h=await harness(t);assert.equal(h.invoke('get-close-preference'),'quit');h.windows[0].close();assert.equal(h.windows[0].closed,true);
- const m=await harness(t,{closeAction:'minimize'});const event=m.windows[0].close();assert.equal(event.prevented,true);assert.equal(m.windows[0].minimized,true);
+test('unremembered close asks in renderer; system close always quits even with saved minimize',async t=>{
+ const h=await harness(t);assert.equal(h.invoke('get-close-preference'),'');h.windows[0].close();assert.equal(h.windows[0].closed,true);
+ const m=await harness(t,{closeAction:'minimize'});assert.equal(m.invoke('get-close-preference'),'minimize');const event=m.windows[0].close();assert.notEqual(event.prevented,true);assert.equal(m.windows[0].closed,true);
 });
 test('single instance brings existing minimized window forward',async t=>{
  const h=await harness(t);h.windows[0].minimize();h.app.emit('second-instance');assert.equal(h.windows[0].minimized,false);assert.equal(h.windows[0].focused,true);
  const second=await harness(t,{},false);assert.equal(second.app.quitted,true);assert.equal(second.windows.length,0);
 });
-test('saved close choice changes native close and preferences ignore invalid values',async t=>{
- const h=await harness(t);h.invoke('close-action',{action:'minimize',remember:true});h.windows[0].minimized=false;h.windows[0].close();assert.equal(h.windows[0].minimized,true);
+test('saved close choice persists for the × button and preferences ignore invalid values',async t=>{
+ const h=await harness(t);h.invoke('close-action',{action:'minimize',remember:true});assert.equal(h.windows[0].minimized,true);assert.equal(h.invoke('get-close-preference'),'minimize');
+ h.invoke('close-action',{action:'minimize',remember:false});assert.equal(h.invoke('get-close-preference'),'');
  h.invoke('set-prefs',{theme:'night',dpi:'300',wordLayout:'flow',paper:'a4_landscape',enhanceStyle:'bw'});
  h.invoke('set-prefs',{theme:'broken',dpi:'0',paper:'broken',unknown:'should not persist'});
  const p=h.readPrefs();assert.equal(p.theme,'night');assert.equal(p.dpi,'300');assert.equal(p.paper,'a4_landscape');assert.equal(p.unknown,undefined);

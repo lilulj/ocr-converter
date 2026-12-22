@@ -10,7 +10,7 @@ async function harness(t,prefs={}){
  const ids=new Set([...html.matchAll(/id="([^"]+)"/g)].map(m=>m[1])),nodes=new Map();
  function $(selector){assert.ok(ids.has(selector.slice(1)),`Missing HTML element ${selector}`);if(!nodes.has(selector))nodes.set(selector,new Element());return nodes.get(selector)}
  let callback;const requests=[],controls=[];const saved={...prefs};
- const api={onEvent:fn=>callback=fn,getPrefs:async()=>saved,setPrefs:async patch=>Object.assign(saved,patch),getClosePreference:async()=>saved.closeAction||'quit',closeAction:async()=>{},windowControl:a=>controls.push(a),convert:async(...args)=>{requests.push(args);return {ok:true}},cancel:async()=>{},openOutput:async()=>true};
+ const api={onEvent:fn=>callback=fn,getPrefs:async()=>saved,setPrefs:async patch=>Object.assign(saved,patch),getClosePreference:async()=>saved.closeAction||'',closeAction:async()=>{},windowControl:a=>controls.push(a),convert:async(...args)=>{requests.push(args);return {ok:true}},cancel:async()=>{},openOutput:async()=>true};
  const labels={classic:'经典浅色',sage:'鼠尾草绿',sand:'暖砂米色',mist:'薄雾蓝',lavender:'薰衣草紫',rose:'玫瑰粉',night:'墨蓝夜',graphite:'石墨灰',pine:'松林绿',plum:'暗梅紫'};
  const ctx=vm.createContext({document:{body:new Element(),querySelector:$,querySelectorAll:()=>[],createElement:tag=>{const e=new Element();e.tag=tag.toUpperCase();return e},addEventListener(){}},window:{ocr:api,WorkbenchTheme:{labels,normalize:v=>v in labels?v:'classic'}},localStorage:{getItem:()=>null,setItem(){}},setInterval,clearInterval,console});
  vm.runInContext(source,ctx);t.after(()=>vm.runInContext('stopElapsedTimer()',ctx));
@@ -42,8 +42,10 @@ test('cancelling restores controls and changing modes hides incompatible setting
  const h=await harness(t);h.run("setFiles(['C:/sample.pdf'])");await h.run('start()');assert.equal(h.$('#chooseButton').disabled,true);h.event({type:'cancelled'});assert.equal(h.$('#chooseButton').disabled,false);
  h.run("setKind('pdf_images')");assert.equal(h.$('#dpiOptions').hidden,false);assert.equal(h.$('#wordOptions').hidden,true);
 });
-test('default close does not ask each time; active job requires an explicit choice',async t=>{
- const h=await harness(t);await h.run('handleCloseClick(false)');assert.equal(h.controls.at(-1),'quit');assert.equal(h.$('#closeDialog').open,false);
+test('unremembered close asks every time; remembered choice applies; active job requires a choice',async t=>{
+ const h=await harness(t);await h.run('handleCloseClick(false)');assert.equal(h.controls.length,0);assert.equal(h.$('#closeDialog').open,true);assert.equal(h.$('#rememberClose').checked,false);
+ h.$('#closeDialog').close();h.saved.closeAction='quit';await h.run('handleCloseClick(false)');assert.equal(h.controls.at(-1),'quit');
+ h.saved.closeAction='minimize';await h.run('handleCloseClick(false)');assert.equal(h.controls.at(-1),'minimize');h.saved.closeAction='';
  h.run("setFiles(['C:/sample.pdf'])");await h.run('start()');await h.run('handleCloseClick(false)');assert.equal(h.$('#closeDialog').open,true);
 });
 test('layout fallback is disclosed instead of claiming exact layout succeeded',async t=>{

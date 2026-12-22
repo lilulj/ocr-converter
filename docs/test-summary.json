@@ -1,18 +1,16 @@
 {
-  "version": "1.5.2",
+  "version": "1.5.3",
   "packaged": true,
-  "test_fixtures": "synthetic; no customer documents",
-  "total_unique_checks": 107,
+  "total_unique_checks": 46,
   "failed": 0,
   "suites": {
-    "real_offline_conversions": 43,
     "desktop_ipc_and_renderer": 25,
-    "data_geometry_and_resource_contracts": 7,
-    "actual_electron_integration_and_layout": 21,
-    "embedded_distribution_runtime": 11
+    "actual_electron_integration_and_layout": 21
   },
-  "mode_transition_checks": "90 mode pairs under success/error/cancelled: 270 state transitions",
-  "native_file_picker_responses": "stubbed in Electron integration",
+  "launcher_check_only_exit_code": 0,
+  "backend_unchanged_from": "1.5.2",
+  "previous_full_regression": "docs/test-summary-1.5.2.json",
+  "full_ocr_suite_rerun": false,
   "source_sha256": {
     "worker_cli.py": "db87ef275a50efbc0760457c781ee8ff9d425184cd512e055fa2bf16e66716ed",
     "rebuild_mvp.py": "0ab9eacc1d01f85e0c0efe8419eb9edab9160ea864fc7df2010dabc1f9d5560a",
@@ -22,32 +20,24 @@
     "text_tasks.py": "d626729059df85d8909b7512659219b5674d06bbdab720b222cab85abd293073",
     "document_enhance.py": "4e4cd33a63345a2a16d60374286d03335b94f8677bf3bd41f9af276254a2a114",
     "appearance_word.py": "9f8c46180cbe8c185f956fc48c3e4ca60b0996fe6ae6cb7abcd608c434c771d5",
-    "desktop_electron/main.js": "77f966832bd3d787d91a4c0aab426438a55a2b0876cd9e6c2afb47295e11fe2c",
+    "desktop_electron/main.js": "ab06a3faba886edd657993e0b5c144be99b1be99332f9b06bef02ccd7118234e",
     "desktop_electron/preload.js": "e029832115a9767b5537948006156692c77d097277e1193067b3d6fa9f2f2716",
-    "desktop_electron/renderer.js": "abd5967a12a20f721b88ba5891177560d6ce4fd06d3a82b3cf527ed841979275",
+    "desktop_electron/renderer.js": "c927316c7ff9a0ee1f2d5a34f8ecff1933b2fff6bffa6badb3b4e5ae4c245582",
     "desktop_electron/index.html": "af1125f3e9d23e7e37616a14dd13f1034eeaac553282b0c5624aa6a8a05a8480",
     "desktop_electron/style.css": "e3f9d3d235b3a529c21ba417dcc779d970c49207a8c3de72923539666a79b31d",
     "desktop_electron/workbench-theme.css": "ecd8248c14611d76f865cbd52e43e6c3129306a30cc808a7cac2c0c2f0270c38",
     "desktop_electron/workbench-theme.js": "329e6e60ea87b01720f37384c992283365747595788cde17a364b479f033e3b9",
-    "desktop_electron/package.json": "d5eeb09b8d1b6f75a9c2ff85272db6909707ce947c96871009cb0e5ea3e680ab",
-    "installer.iss": "43c991db8859408cd01fb34cf9f9b57b365e9430404bced9b14d4d0378c44557",
-    "README_交付.md": "ea6b7e7688b54c50b62fc73f17f47108cee5526a39783c9a7f6c384cb126e9fd"
+    "desktop_electron/package.json": "8dc102ab1a5ab9ed3186e932843594b3ba162cbafe2b598c9521d3500f184f03",
+    "installer.iss": "625071ad7f6e1e5e89b9fa8b5728476369623708d98b4c15144f65406840c6fc",
+    "README_交付.md": "4253af9d63adf47dc2743d6a8d32956aa84005ac9967cffdcc576c8796395622",
+    "scripts/start-dev.ps1": "630d29d4b7cb4839b409b88795c1f19937e3511879451aa8b9ec55766ee36211",
+    "启动本地测试.cmd": "682024fa6b33e71c65c8430e3bbb155e7fd49bfa43590427ba44540deb83a5c1"
   },
   "package": {
-    "filename": "OCR转换器-离线安装包-1.5.2.exe",
-    "bytes": 1318520676,
-    "sha256": "f455e64da2eef5cee7c433b524ce7278902ce063dc55418d21d6154cb81e398c",
-    "compiler_exit_code": 0,
-    "electron_required_files_checked": [
-      "OCRConverter.exe",
-      "ffmpeg.dll",
-      "icudtl.dat",
-      "resources.pak",
-      "v8_context_snapshot.bin"
-    ]
+    "filename": "OCR转换器-离线安装包-1.5.3.exe",
+    "bytes": 1318520483,
+    "sha256": "710d27efb47a714cb1f219f693f7a7138906fc101c3b24db47f115c928ef7715",
+    "compiler_exit_code": 0
   },
-  "limits": [
-    "Not installed on a clean second Windows computer in this round",
-    "Synthetic OCR samples; real customer accuracy and Office visual fidelity not quantified"
-  ]
+  "clean_other_pc_install_tested": false
 }
