@@ -3,7 +3,7 @@ const images = new Set(['png', 'jpg', 'jpeg', 'tif', 'tiff', 'bmp', 'webp']);
 const supported = new Set(['pdf', ...images]);
 const batchable = new Set(['word', 'excel', 'ppt', 'text', 'searchable_pdf', 'pdf_images', 'document_enhance']);
 let sources = [];
-let kind = 'word';
+let kind = null;
 let running = false;
 let output = '';
 let customOutputDir = '';
@@ -238,18 +238,18 @@ function setFiles(paths) {
 }
 
 function setKind(value) {
-  if (running) return;
-  if (kind === 'insert_images' || value === 'insert_images') {
-    sources = []; insertionSettings.clear(); $('#selectedFile').hidden = true; $('#startButton').disabled = true;
-  }
+  if (running || value === kind) return;
+  // A new function always starts with a clean input selection, including its DOM.
+  sources = [];
+  insertionSettings.clear();
+  showFileList = false;
+  $('#insertRows').replaceChildren();
+  $('#pageRange').value = '';
+  $('#fileName').textContent = '';
+  $('#fileDetails').textContent = '';
+  $('#fileDetails').title = '';
   kind = value;
   $('#taskTitle').textContent = actionLabels[value]?.replace(/^开始/, '') || '文件转换';
-  output = '';
-  $('#openButton').hidden = true;
-  $('#reviewNote').hidden = true;
-  $('#textResult').hidden = true;
-  $('#errorDetails').hidden = true;
-  setProgress(0, '准备就绪');
   const group = ['images_pdf', 'pdf_images', 'searchable_pdf', 'extract_pdf', 'insert_images', 'document_enhance'].includes(value) ? 'pdf' : 'recognize';
   for (const button of document.querySelectorAll('.mode-tab')) {
     const selected = button.dataset.group === group;
@@ -263,19 +263,6 @@ function setKind(value) {
   $('#dpiOptions').hidden = value !== 'pdf_images';
   $('#imagesPdfOptions').hidden = !['images_pdf', 'searchable_pdf'].includes(value);
   $('#enhanceOptions').hidden = value !== 'document_enhance';
-  if (sources.length && !validForMode(sources)) {
-    sources = [];
-    $('#dropzone').hidden = false;
-    $('#selectedFile').hidden = true;
-    $('#startButton').disabled = true;
-    setStatus('请为当前转换方式重新选择文件。');
-  } else {
-    $('#dropzone').hidden = sources.length > 0;
-    if (sources.length > 1) {
-      $('#fileName').textContent = `已选择 ${sources.length} ${value === 'images_pdf' ? '张图片' : '个文件'}`;
-    }
-    setStatus(sources.length ? '文件已准备好，可以开始处理。' : '选择文件后开始处理');
-  }
   $('#modeHint').textContent = {
     document_enhance: '手机拍的纸张偏黑、有阴影？自动提亮纸面、淡化灰底；彩色模式保留印章，黑白模式突出文字',
     insert_images: '每张图片新增一页，匹配指定原页面的纸张尺寸；等比例缩放居中，不拉伸、不裁剪，四周留白',
@@ -288,9 +275,12 @@ function setKind(value) {
     searchable_pdf: 'PDF 保留原页面；图片统一为所选 A4 纸张。添加可搜索文字层，画面内容不裁剪',
     extract_pdf: '页码留空时处理全部页面；可拆成单页或提取为一个 PDF',
   }[value];
+  refreshSelection();
   updateFilePrompt();
   updateActionLabel();
-  renderFileList();
+  invalidateResult();
+  $('#sourceBody').scrollTop = 0;
+  $('#fileList').scrollTop = 0;
   for (const button of document.querySelectorAll('.format-option')) {
     const selected = button.dataset.kind === value;
     button.classList.toggle('selected', selected);
@@ -565,10 +555,7 @@ $('#resetDirButton').addEventListener('click', () => {
 for (const button of document.querySelectorAll('.format-option')) button.addEventListener('click', () => setKind(button.dataset.kind));
 for (const button of document.querySelectorAll('.mode-tab')) button.addEventListener('click', () => {
   if (button.classList.contains('selected')) return;
-  const next = button.dataset.group === 'pdf'
-    ? (sources.length > 0 && sources.every(item => extension(item) === 'pdf') ? 'pdf_images' : 'images_pdf')
-    : 'word';
-  setKind(next);
+  setKind(button.dataset.group === 'pdf' ? 'images_pdf' : 'word');
 });
 $('#startButton').addEventListener('click', start);
 $('#cancelButton').addEventListener('click', cancelConversion);

@@ -80,3 +80,26 @@ test('errors keep technical details folded and clear when inputs change',async t
  h.$('#errorDetails').open=true;h.run("setFiles(['C:/next.pdf'])");assert.equal(h.$('#errorDetails').hidden,true);assert.equal(h.$('#errorDetails').open,false);
  h.event({type:'error',message:'RuntimeError: internal failure'});h.run("setKind('excel')");assert.equal(h.$('#errorDetails').hidden,true);
 });
+
+test('every different function clears selection, rows, page range and old result together',async t=>{
+ const h=await harness(t),modes=['word','excel','ppt','text','searchable_pdf','images_pdf','pdf_images','extract_pdf','insert_images','document_enhance'];
+ for(const from of modes)for(const to of modes.filter(value=>value!==from)){
+  const files=from==='insert_images'?['C:/base.pdf','C:/photo.png']:['images_pdf','document_enhance'].includes(from)?['C:/photo.png']:['C:/base.pdf'];
+  h.run(`setKind(${JSON.stringify(from)});setFiles(${JSON.stringify(files)})`);
+  h.$('#pageRange').value='2-3';h.event({type:'done',output:'C:/old-result.pdf',elapsedMs:100,result:{}});
+  h.run(`setKind(${JSON.stringify(to)})`);
+  assert.equal(h.run('sources.length'),0,`${from} -> ${to}: sources`);
+  assert.equal(h.run('insertionSettings.size'),0);assert.equal(h.$('#insertRows').children.length,0);
+  assert.equal(h.$('#selectedFile').hidden,true);assert.equal(h.$('#dropzone').hidden,false);
+  assert.equal(h.$('#fileListToggle').hidden,true);assert.equal(h.$('#fileList').children.length,0);
+  assert.equal(h.$('#startButton').disabled,true);assert.equal(h.$('#openButton').hidden,true);
+  assert.equal(h.$('#pageRange').value,'');assert.equal(h.$('#statusText').dataset.state,'');
+ }
+});
+
+test('clicking the current function or attempting to switch during a job keeps input intact',async t=>{
+ const h=await harness(t);h.run("setKind('insert_images');setFiles(['C:/base.pdf','C:/photo.png']);insertionSettings.get('C:/photo.png').page=4");
+ h.run("setKind('insert_images')");assert.equal(h.run('sources.length'),2);assert.equal(h.run("insertionSettings.get('C:/photo.png').page"),4);
+ assert.equal(h.$('#insertRows').children.length,2);assert.equal(h.$('#startButton').disabled,false);
+ await h.run('start()');h.run("setKind('word')");assert.equal(h.run('kind'),'insert_images');assert.equal(h.run('sources.length'),2);h.event({type:'cancelled'});
+});

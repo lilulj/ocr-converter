@@ -91,6 +91,24 @@ module.exports=async function({window,js,wait,run,fixture,setSelection}){
   check(await geometry());
   const scrolling=await js("(()=>{const e=document.querySelector('.source-body');return e.scrollHeight>e.clientHeight})()");if(!scrolling)throw Error('Insert settings do not scroll independently');
  });
+ await run('switching_functions_clears_old_files_and_reselection_converts',async()=>{
+  await js("document.querySelector('#sourceBody').scrollTop=300;document.querySelector('[data-kind=insert_images]').click()");
+  if(!await js("document.querySelector('#insertRows').children.length===81 && document.querySelector('#sourceBody').scrollTop>0"))throw Error('Clicking current function lost selection or position');
+  for(const mode of ['images_pdf','insert_images']){
+   await js(`document.querySelector('[data-kind=${mode}]').click()`);
+   if(!await js("document.querySelector('#insertRows').children.length===0 && document.querySelector('#fileList').children.length===0 && document.querySelector('#selectedFile').hidden && !document.querySelector('#dropzone').hidden && document.querySelector('#startButton').disabled && document.querySelector('#sourceBody').scrollTop===0"))throw Error('Stale input or scroll position after switching to '+mode);
+  }
+  setSelection([path.join(fixture,'native.pdf'),path.join(fixture,'wide.png')]);await js("document.querySelector('#addInsertFiles').click()");
+  await wait(()=>js("!document.querySelector('#startButton').disabled"));
+  await js("document.querySelector('[data-kind=insert_images]').click()");
+  if(!await js("document.querySelector('#insertRows').children.length===2 && !document.querySelector('#startButton').disabled"))throw Error('Repeated current tab click cleared new input');
+  await js("document.querySelector('#startButton').click()");
+  await wait(()=>js("['success','error'].includes(document.querySelector('#statusText').dataset.state)"));
+  if(!await js("document.querySelector('#statusText').dataset.state==='success'"))throw Error('Reselected input could not convert');
+  await js("document.querySelector('[data-group=recognize]').click()");
+  if(!await js("document.querySelector('#selectedFile').hidden && document.querySelector('#startButton').disabled && document.querySelector('#openButton').hidden && document.querySelector('#insertRows').children.length===0"))throw Error('Sidebar group switch left stale input/result');
+  check(await geometry());
+ });
  await run('error_explains_recovery_and_keeps_technical_detail',async()=>{
   await js("document.querySelector('[data-group=recognize]').click();document.querySelector('[data-kind=word]').click()");
   setSelection([path.join(fixture,'broken.pdf')]);await js("document.querySelector('#chooseButton').click()");

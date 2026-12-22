@@ -26,29 +26,30 @@
   "scope": "Historical full functional regression; source_sha256 is the pre-interface snapshot, not the current UI.",
   "interface_verification": {
     "packaged": false,
-    "total_checks": 40,
+    "total_checks": 43,
     "failed": 0,
-    "desktop_and_renderer": 20,
-    "actual_electron_and_layout": 20,
+    "desktop_and_renderer": 22,
+    "actual_electron_and_layout": 21,
     "report": "docs/interface-results.json",
     "full_backend_suite_rerun": false,
     "backend_conversion_source_changed": false,
     "source_sha256": {
-      "desktop_electron/index.html": "b0217ea72218f50ac1563a321440ce5f70efc3821856a948cb67bef9593c0399",
-      "desktop_electron/renderer.js": "86e4df7fc0d0e30172125f2611839b1ef5a97df4b5ec236f3efe38aa4df2e8aa",
+      "desktop_electron/index.html": "af1125f3e9d23e7e37616a14dd13f1034eeaac553282b0c5624aa6a8a05a8480",
+      "desktop_electron/renderer.js": "3d176efab3e87fd253326bb181ba5500f2159958e7eed7e0a46d1868038e30de",
       "desktop_electron/style.css": "e3f9d3d235b3a529c21ba417dcc779d970c49207a8c3de72923539666a79b31d",
       "desktop_electron/workbench-theme.css": "ecd8248c14611d76f865cbd52e43e6c3129306a30cc808a7cac2c0c2f0270c38",
-      "tests/renderer.test.cjs": "a86ef10c1750583e505b8d855eaec87f25f8dd0d8c87293c9ee3c00c36282302",
-      "tests/interface_checks.cjs": "f99c0fae0765023adfa01562f22565daff727f08013f9500959920335369ec4f",
+      "tests/renderer.test.cjs": "6e746cd0eab82a5b18b5f9d8ae0147a35a8d44f3d8dbed6af03ae6ef442ef390",
+      "tests/interface_checks.cjs": "98467e7deccd94305f92e55cfca1ddc228da49f68c5de7ce9ff51f7b4b88aa69",
       "tests/electron_driver.cjs": "1d5fcda18e747f68a51c8e498a149f1ba9be327f4c38662382271516a4e56b18",
       "tests/electron_smoke.cjs": "4111ed07c9f659384d66ecaeb0c42c175a59f0600c6d524066cef24e82fe2904"
     },
     "latest_change_verification": {
-      "change": "Theme-aware native scrollbar styling and stable scroll panes",
-      "actual_electron_and_layout_checks": 20,
+      "change": "Consistent clean input state on different function switches; same function and active job preserved",
+      "desktop_and_renderer_checks": 22,
+      "actual_electron_and_layout_checks": 21,
       "failed": 0,
-      "desktop_and_renderer_rerun": false,
-      "expanded_existing_check": "80 files: all ten themes, scroll to last item, stable content width, no horizontal overflow"
+      "different_mode_transition_pairs": 90,
+      "actual_switch_reselect_and_convert": true
     }
   }
 }
