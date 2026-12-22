@@ -46,12 +46,45 @@ def setup_offline_env() -> None:
 
 
 def convert_one(kind: str, sources: list[Path], output: Path, progress, options: dict) -> dict:
+    if any(not source.is_file() for source in sources):
+        raise FileNotFoundError("输入文件已被移动或删除，请重新选择。")
+    if output.exists():
+        raise FileExistsError(f"输出位置已存在：{output.name}")
+    if any(output.resolve() == source.resolve() for source in sources):
+        raise ValueError("结果不能覆盖原文件。")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    configured = options.get("_staging_root")
+    if configured:
+        staging = Path(configured).resolve()
+        if staging.parent != output.parent.resolve() or not staging.name.startswith(".ocr-output-"):
+            raise ValueError("临时输出目录无效。")
+        staging.mkdir(exist_ok=True)
+        return _stage_conversion(kind, sources, output, staging / output.name, progress, options)
+    with tempfile.TemporaryDirectory(prefix=".ocr-output-", dir=output.parent) as temp:
+        return _stage_conversion(kind, sources, output, Path(temp) / output.name, progress, options)
+
+
+def _stage_conversion(kind, sources, output, pending, progress, options):
+    def pending_progress(percent, message, **extra):
+        progress(None if percent is None else min(98, percent), message, **extra)
+    result = _convert_one(kind, sources, pending, pending_progress, options)
+    if output.exists():
+        raise FileExistsError(f"输出位置已存在：{output.name}")
+    os.rename(pending, output)  # Same-volume staging; on Windows this also refuses a competing destination.
+    if isinstance(result, dict):
+        for key, value in result.items():
+            if isinstance(value, str) and value == str(pending.resolve()):
+                result[key] = str(output.resolve())
+    return result
+
+
+def _convert_one(kind: str, sources: list[Path], output: Path, progress, options: dict) -> dict:
     if kind == "document_enhance":
         from document_enhance import run
         return run(sources[0], output, progress, options)
     if kind in {"text", "searchable_pdf"}:
         from text_tasks import run
-        return run(kind, sources[0], output, progress)
+        return run(kind, sources[0], output, progress, options)
     if kind == "ppt":
         from ppt_tasks import run
         return run(sources[0], output, progress)
@@ -83,8 +116,36 @@ def convert_one(kind: str, sources: list[Path], output: Path, progress, options:
 
 
 def execute_job(kind: str, sources: list[Path], output: Path, options: dict) -> int:
+    base = (Path(os.environ["OCR_DEV_DATA"]) if os.environ.get("OCR_DEV_DATA")
+            else Path(os.environ.get("PROGRAMDATA", r"C:\ProgramData")) / "OCRConverter") / "work"
+    base.mkdir(parents=True, exist_ok=True)
+    configured = options.get("_job_work")
+    if configured:
+        root = Path(configured).resolve()
+        if root.parent != base.resolve() or not root.name.startswith("ocr-job-"):
+            emit(None, "参数错误", error="任务临时目录无效")
+            return 2
+        root.mkdir(exist_ok=True)
+    else:
+        root = Path(tempfile.mkdtemp(prefix="ocr-job-", dir=base))
+    old_temp = tempfile.tempdir
+    old_env = {key: os.environ.get(key) for key in ("TEMP", "TMP")}
+    try:
+        tempfile.tempdir = str(root)
+        os.environ["TEMP"] = os.environ["TMP"] = str(root)
+        return _execute_job(kind, sources, output, options)
+    finally:
+        tempfile.tempdir = old_temp
+        for key, value in old_env.items():
+            if value is None: os.environ.pop(key, None)
+            else: os.environ[key] = value
+        shutil.rmtree(root, ignore_errors=True)
+
+
+def _execute_job(kind: str, sources: list[Path], output: Path, options: dict) -> int:
     started = time.perf_counter()
-    if not sources or any(not source.is_file() for source in sources):
+    batch = kind in BATCHABLE and len(sources) > 1
+    if not sources or (not batch and any(not source.is_file() for source in sources)):
         emit(None, "输入文件不存在", error="请选择存在的文件")
         return 2
     if kind not in ALL_KINDS:
@@ -100,6 +161,11 @@ def execute_job(kind: str, sources: list[Path], output: Path, options: dict) -> 
             return 2
         if any(not Path(item).parent.is_dir() for item in outputs):
             emit(None, "参数错误", error="批量输出目录不存在")
+            return 2
+        targets = [os.path.normcase(str(Path(item).resolve())) for item in outputs]
+        inputs = {os.path.normcase(str(source.resolve())) for source in sources}
+        if len(set(targets)) != len(targets) or inputs.intersection(targets):
+            emit(None, "参数错误", error="批量输出不能重名或覆盖任何原文件")
             return 2
 
     try:

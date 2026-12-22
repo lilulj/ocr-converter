@@ -1,0 +1,12 @@
+{
+  "offline_socket_blocked": true,
+  "passed": 1,
+  "failed": 0,
+  "tests": [
+    {
+      "name": "word_scan_exact",
+      "status": "passed",
+      "seconds": 36.17
+    }
+  ]
+}

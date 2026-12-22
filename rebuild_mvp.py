@@ -61,10 +61,30 @@ def preferred_device() -> str:
 
 
 def optimal_cpu_threads(workers: int = 1) -> int:
-    cores = os.cpu_count() or 4
+    cores = os.cpu_count() or 1
     if workers <= 1:
-        return max(4, min(12, cores))
-    return max(2, min(6, cores // max(1, workers)))
+        return max(1, min(12, cores))
+    return max(1, min(6, cores // max(1, workers)))
+
+
+def _available_memory_bytes() -> int:
+    """Use OS memory information without introducing another runtime dependency."""
+    try:
+        if os.name == "nt":
+            import ctypes
+            class MemoryStatus(ctypes.Structure):
+                _fields_ = [("length", ctypes.c_ulong), ("load", ctypes.c_ulong)] + [
+                    (name, ctypes.c_ulonglong) for name in
+                    ("total", "available", "page_total", "page_available", "virtual_total", "virtual_available", "extended")]
+            status = MemoryStatus()
+            status.length = ctypes.sizeof(status)
+            if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
+                return status.available
+        else:
+            return os.sysconf("SC_AVPHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")
+    except (AttributeError, OSError, ValueError):
+        pass
+    return 0
 
 
 def parallel_worker_count(page_count: int, heavy_structure: bool = True) -> int:
@@ -72,16 +92,20 @@ def parallel_worker_count(page_count: int, heavy_structure: bool = True) -> int:
     if page_count <= 1 or preferred_device() != "cpu":
         return 1
     cores = os.cpu_count() or 4
+    available = _available_memory_bytes()
+    reserve = 1536 * 1024**2
+    per_worker = (3584 if heavy_structure else 1280) * 1024**2
+    memory_limit = max(1, (available - reserve) // per_worker)
     if heavy_structure:
         if cores >= 12:
-            return min(page_count, 3)
+            return min(page_count, 3, memory_limit)
         if cores >= 8:
-            return min(page_count, 2)
+            return min(page_count, 2, memory_limit)
         return 1
     if cores >= 12:
-        return min(page_count, 4)
+        return min(page_count, 4, memory_limit)
     if cores >= 6:
-        return min(page_count, 2)
+        return min(page_count, 2, memory_limit)
     return 1
 
 
@@ -405,8 +429,11 @@ def _process_single_scan_image(image_path: Path, target_dir: Path, preprocess: b
             build_exact_scan_docx(out_docx, json_path, image_path, 0, page_size_pt=page_size_pt)
             if out_docx.is_file():
                 return out_docx
-        except Exception:
-            pass
+            raise RuntimeError("原版精排没有生成文档")
+        except Exception as exc:
+            out_docx.unlink(missing_ok=True)
+            (target_dir / "layout-warning.json").write_text(
+                json.dumps({"reason": f"{type(exc).__name__}: {exc}"}, ensure_ascii=False), encoding="utf-8")
 
     # Flow mode (or exact fallback): export PaddleOCR DOCX and apply full layout repair.
     result.save_to_word(save_path=str(target_dir))
@@ -535,6 +562,11 @@ def spreadsheet_value(text: str, heading: str) -> tuple[str | float, str | None]
         return value, None
     if any(word in heading for word in ("编号", "编码", "账号", "电话", "条码", "手机", "身份证", "邮编")):
         return value, None
+    if re.search(r"\b(id|code|account|phone|telephone|barcode|postcode|zip)\b", heading, re.I):
+        return value, None
+    if len(numeric.as_tuple().digits) > 15:
+        # Excel numeric cells cannot represent more than 15 significant decimal digits.
+        return value, None
     cleaned = re.sub(r"^[¥￥$€£]+", "", value.replace(" ", ""))
     integer_part = cleaned.lstrip("+-").split(".", 1)[0].replace(",", "").replace("，", "")
     if len(integer_part) > 1 and integer_part.startswith("0"):
@@ -557,6 +589,8 @@ def _append_comment(cell, reason: str) -> None:
 
 
 def export_tables_to_excel(docx_path: Path, output: Path, warnings: list[dict], text_warnings: list[dict]) -> int:
+    if output.exists():
+        raise FileExistsError(f"输出位置已存在：{output.name}")
     doc = Document(docx_path)
     all_tables = []
     for table_index, table in enumerate(_iter_all_tables(doc), start=1):
@@ -597,6 +631,8 @@ def export_tables_to_excel(docx_path: Path, output: Path, warnings: list[dict], 
                 else:
                     value, number_format = spreadsheet_value(text, heading)
                 cell = ws.cell(row_num, col_num, value)
+                if isinstance(value, str):
+                    cell.data_type = "s"  # OCR content is data, including text beginning with '='.
                 if number_format:
                     cell.number_format = number_format
                 cell.alignment = Alignment(vertical="center", horizontal="right" if isinstance(value, float) else "left", wrap_text=True)
@@ -643,6 +679,8 @@ def export_tables_to_excel(docx_path: Path, output: Path, warnings: list[dict], 
 
 def convert(source: Path, output: Path, progress: Progress | None = None,
             layout_mode: str = "exact") -> dict:
+    if output.exists():
+        raise FileExistsError(f"输出位置已存在：{output.name}")
     started = time.perf_counter()
     if layout_mode not in LAYOUT_MODES:
         layout_mode = "exact"
@@ -732,6 +770,11 @@ def convert(source: Path, output: Path, progress: Progress | None = None,
             pages = [page_map[i] for i in range(len(labels))]
             engine = f"mixed: pdf2docx + PaddleOCR ({layout_mode})"
 
+        layout_warnings = []
+        for index, page_path in enumerate(pages, 1):
+            warning = page_path.parent / "layout-warning.json"
+            if warning.is_file():
+                layout_warnings.append({"page": index, **json.loads(warning.read_text(encoding="utf-8"))})
         if progress:
             progress(90, "正在生成可编辑的 Word…")
         compose(pages, output)
@@ -749,7 +792,9 @@ def convert(source: Path, output: Path, progress: Progress | None = None,
         "engine": engine,
         "elapsed_seconds": elapsed,
         "editable": True,
-        "needs_review": bool(warnings or text_warnings),
+        "needs_review": bool(warnings or text_warnings or layout_warnings),
+        "layout_fallback": bool(layout_warnings),
+        "layout_warnings": layout_warnings,
         "table_warnings": warnings,
         "text_warnings": text_warnings,
         "attempts": attempts,

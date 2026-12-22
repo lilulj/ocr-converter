@@ -14,6 +14,8 @@ vc_redist.x64.exe
 中文表格样张.png
 *.review.json
 *.log
+docs/regression-baseline.json
+docs/regression-file-safety-baseline.json
 desktop_electron/assets/*
 !desktop_electron/assets/ocr-icon.ico
 !desktop_electron/assets/ocr-icon.png

@@ -8,7 +8,6 @@ contextBridge.exposeInMainWorld('ocr', {
   openOutput: (output) => ipcRenderer.invoke('ocr:open-output', output),
   copyText: () => ipcRenderer.invoke('ocr:copy-text'),
   windowControl: (action) => ipcRenderer.send('ocr:window-control', action),
-  setCloseBehavior: (value) => ipcRenderer.send('ocr:set-close-behavior', value),
   getPrefs: () => ipcRenderer.invoke('ocr:get-prefs'),
   setPrefs: (patch) => ipcRenderer.invoke('ocr:set-prefs', patch),
   getClosePreference: () => ipcRenderer.invoke('ocr:get-close-preference'),

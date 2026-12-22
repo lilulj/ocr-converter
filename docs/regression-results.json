@@ -1,0 +1,222 @@
+{
+  "offline_socket_blocked": true,
+  "passed": 43,
+  "failed": 0,
+  "tests": [
+    {
+      "name": "word_native",
+      "status": "passed",
+      "seconds": 0.52
+    },
+    {
+      "name": "word_scan_exact",
+      "status": "passed",
+      "seconds": 35.1
+    },
+    {
+      "name": "word_image_flow_chinese_path",
+      "status": "passed",
+      "seconds": 25.35
+    },
+    {
+      "name": "word_mixed",
+      "status": "passed",
+      "seconds": 23.06
+    },
+    {
+      "name": "word_multiframe",
+      "status": "passed",
+      "seconds": 84.98
+    },
+    {
+      "name": "excel_native",
+      "status": "passed",
+      "seconds": 0.13
+    },
+    {
+      "name": "excel_image",
+      "status": "passed",
+      "seconds": 26.54
+    },
+    {
+      "name": "text_native",
+      "status": "passed",
+      "seconds": 0.01
+    },
+    {
+      "name": "text_image",
+      "status": "passed",
+      "seconds": 25.2
+    },
+    {
+      "name": "text_multiframe",
+      "status": "passed",
+      "seconds": 66.51
+    },
+    {
+      "name": "ppt_native",
+      "status": "passed",
+      "seconds": 0.19
+    },
+    {
+      "name": "ppt_scan",
+      "status": "passed",
+      "seconds": 22.39
+    },
+    {
+      "name": "ppt_mixed",
+      "status": "passed",
+      "seconds": 19.07
+    },
+    {
+      "name": "searchable_native",
+      "status": "passed",
+      "seconds": 0.03
+    },
+    {
+      "name": "searchable_scan",
+      "status": "passed",
+      "seconds": 19.43
+    },
+    {
+      "name": "searchable_image",
+      "status": "passed",
+      "seconds": 23.15
+    },
+    {
+      "name": "images_pdf_a4_portrait",
+      "status": "passed",
+      "seconds": 0.11
+    },
+    {
+      "name": "images_pdf_a4_landscape",
+      "status": "passed",
+      "seconds": 0.1
+    },
+    {
+      "name": "pdf_images_150",
+      "status": "passed",
+      "seconds": 0.06
+    },
+    {
+      "name": "pdf_images_200",
+      "status": "passed",
+      "seconds": 0.1
+    },
+    {
+      "name": "pdf_images_300",
+      "status": "passed",
+      "seconds": 0.2
+    },
+    {
+      "name": "extract_pdf",
+      "status": "passed",
+      "seconds": 0.01
+    },
+    {
+      "name": "split_pdf",
+      "status": "passed",
+      "seconds": 0.01
+    },
+    {
+      "name": "insert_images",
+      "status": "passed",
+      "seconds": 0.06
+    },
+    {
+      "name": "document_enhance_color",
+      "status": "passed",
+      "seconds": 0.12
+    },
+    {
+      "name": "document_enhance_bw",
+      "status": "passed",
+      "seconds": 0.13
+    },
+    {
+      "name": "batch_partial_failure",
+      "status": "passed",
+      "seconds": 0.01
+    },
+    {
+      "name": "batch_word",
+      "status": "passed",
+      "seconds": 0.2
+    },
+    {
+      "name": "batch_excel",
+      "status": "passed",
+      "seconds": 0.24
+    },
+    {
+      "name": "batch_ppt",
+      "status": "passed",
+      "seconds": 0.19
+    },
+    {
+      "name": "batch_text",
+      "status": "passed",
+      "seconds": 0.01
+    },
+    {
+      "name": "batch_searchable_pdf",
+      "status": "passed",
+      "seconds": 0.01
+    },
+    {
+      "name": "batch_pdf_images",
+      "status": "passed",
+      "seconds": 0.11
+    },
+    {
+      "name": "batch_document_enhance",
+      "status": "passed",
+      "seconds": 0.28
+    },
+    {
+      "name": "batch_missing_file_continues",
+      "status": "passed",
+      "seconds": 0.01
+    },
+    {
+      "name": "cross_drive_output",
+      "status": "passed",
+      "seconds": 0.11
+    },
+    {
+      "name": "blank_text_error",
+      "status": "passed",
+      "seconds": 0.29
+    },
+    {
+      "name": "corrupt_pdf_error",
+      "status": "passed",
+      "seconds": 0.02
+    },
+    {
+      "name": "locked_pdf_error",
+      "status": "passed",
+      "seconds": 0.03
+    },
+    {
+      "name": "no_table_error",
+      "status": "passed",
+      "seconds": 0.97
+    },
+    {
+      "name": "existing_word_output_rejected",
+      "status": "passed",
+      "seconds": 0.01
+    },
+    {
+      "name": "invalid_page_error",
+      "status": "passed",
+      "seconds": 0.0
+    },
+    {
+      "name": "recovery_after_errors",
+      "status": "passed",
+      "seconds": 0.01
+    }
+  ]
+}

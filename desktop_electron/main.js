@@ -52,14 +52,35 @@ if (process.env.OCR_DEV_SOURCE && process.env.OCR_DEV_DATA) {
 function killWorkerProcess() {
   if (!workerProc) return;
   const proc = workerProc;
+  const job = currentJob?.proc === proc ? currentJob : null;
   workerProc = null;
   if (process.platform === 'win32' && proc.pid) {
     try {
-      spawn('taskkill', ['/pid', String(proc.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' });
+      const killer = spawn('taskkill', ['/pid', String(proc.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' });
+      killer.once('close', code => {
+        if (code === 0) cleanupJob(job);
+        else {
+          proc.once('close', () => cleanupJob(job));
+          try { proc.kill(); } catch { cleanupJob(job); }
+        }
+      });
+      killer.once('error', () => {
+        proc.once('close', () => cleanupJob(job));
+        try { proc.kill(); } catch { cleanupJob(job); }
+      });
       return;
     } catch { /* Fall back to proc.kill() below. */ }
   }
-  try { proc.kill(); } catch { /* Process may have already exited. */ }
+  proc.once('close', () => cleanupJob(job));
+  try { proc.kill(); } catch { cleanupJob(job); }
+}
+
+function cleanupJob(job) {
+  if (!job) return;
+  for (const [target, parent, prefix] of [[job.workDir, job.workRoot, 'ocr-job-'], [job.stagingDir, job.outputRoot, '.ocr-output-']]) {
+    if (!target || !parent || path.dirname(path.resolve(target)) !== path.resolve(parent) || !path.basename(target).startsWith(prefix)) continue;
+    try { fs.rmSync(target, { recursive: true, force: true, maxRetries: 4, retryDelay: 100 }); } catch { /* A still-closing file handle must not abort a result. */ }
+  }
 }
 
 function nextOutput(source, suffix, extension, reserved = new Set(), targetDir = '') {
@@ -94,7 +115,7 @@ function readPrefs() {
   try {
     const raw = fs.readFileSync(prefsPath(), 'utf8');
     const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? parsed : {};
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
   } catch {
     return {};
   }
@@ -102,9 +123,19 @@ function readPrefs() {
 
 function writePrefs(patch) {
   try {
-    const next = { ...readPrefs(), ...patch };
+    const allowed = {
+      theme: Object.keys(THEME_BG), dpi: ['150', '200', '300'], wordLayout: ['exact', 'flow'],
+      closeAction: ['minimize', 'quit', ''], paper: ['a4_portrait', 'a4_landscape'], enhanceStyle: ['color', 'bw'],
+    };
+    const next = readPrefs();
+    for (const [key, values] of Object.entries(allowed)) {
+      if (values.includes(patch[key])) next[key] = patch[key];
+    }
     fs.mkdirSync(app.getPath('userData'), { recursive: true });
-    fs.writeFileSync(prefsPath(), JSON.stringify(next, null, 2), 'utf8');
+    const pending = prefsPath() + '.tmp';
+    fs.writeFileSync(pending, JSON.stringify(next, null, 2), 'utf8');
+    fs.renameSync(pending, prefsPath());
+    closeBehavior = next.closeAction === 'minimize' ? 'minimize' : 'quit';
   } catch { /* Ignore disk write errors */ }
 }
 
@@ -125,6 +156,7 @@ function settleCurrentJob(code, spawnError = null, expectedProc = null) {
     status: job.cancelled ? 'cancelled' : (spawnError || code !== 0 || !fs.existsSync(job.output)) ? 'error' : 'done',
   };
   saveLog(job.logs, meta);
+  if (!job.cancelled) cleanupJob(job);
 
   if (job.cancelled) {
     notify({ type: 'cancelled', message: '已取消转换。', elapsedMs });
@@ -145,6 +177,7 @@ function handleWorkerLine(proc, rawLine) {
   if (line.startsWith(JOB_DONE_MARKER)) {
     let payload = { code: 1 };
     try { payload = JSON.parse(line.slice(JOB_DONE_MARKER.length)); } catch { /* ignore */ }
+    if (!currentJob || currentJob.proc !== proc || payload.id !== currentJob.id) return;
     settleCurrentJob(payload.code, null, proc);
     return;
   }
@@ -266,9 +299,19 @@ function createWindow() {
   });
 }
 
-app.whenReady().then(() => {
+const ownsInstance = app.requestSingleInstanceLock();
+if (!ownsInstance) app.quit();
+else app.whenReady().then(() => {
   app.setAppUserModelId('cn.llmood.ocrconverter');
+  closeBehavior = readPrefs().closeAction === 'minimize' ? 'minimize' : 'quit';
   createWindow();
+});
+app.on('second-instance', () => {
+  if (window && !window.isDestroyed()) {
+    if (window.isMinimized()) window.restore();
+    window.show();
+    window.focus();
+  }
 });
 app.on('before-quit', () => killWorkerProcess());
 app.on('window-all-closed', () => {
@@ -286,9 +329,6 @@ ipcMain.on('ocr:window-control', (_event, action) => {
     try { window.close(); } finally { forceQuit = false; }
   }
 });
-ipcMain.on('ocr:set-close-behavior', (_event, value) => {
-  if (['minimize', 'quit'].includes(value)) closeBehavior = value;
-});
 ipcMain.handle('ocr:get-prefs', () => readPrefs());
 ipcMain.handle('ocr:set-prefs', (_event, patch) => {
   if (patch && typeof patch === 'object') writePrefs(patch);
@@ -296,7 +336,7 @@ ipcMain.handle('ocr:set-prefs', (_event, patch) => {
 });
 ipcMain.handle('ocr:get-close-preference', () => {
   const val = readPrefs().closeAction;
-  return ['minimize', 'quit'].includes(val) ? val : '';
+  return val === 'minimize' ? 'minimize' : 'quit';
 });
 ipcMain.handle('ocr:close-action', (_event, payload) => {
   const action = payload?.action === 'minimize' ? 'minimize' : 'quit';
@@ -368,8 +408,10 @@ ipcMain.handle('ocr:convert', (_event, request) => {
   const sources = request?.sources;
   const kind = request?.kind;
   const options = request?.options || {};
+  const batchInput = Array.isArray(sources) && sources.length > 1 && BATCHABLE.has(kind);
   if (!Array.isArray(sources) || !sources.length || sources.some(source =>
-    typeof source !== 'string' || !fs.existsSync(source) || !fs.statSync(source).isFile()
+    typeof source !== 'string' || (!batchInput && !fs.existsSync(source))
+    || (fs.existsSync(source) && !fs.statSync(source).isFile())
     || !ALLOWED.has(path.extname(source).toLowerCase()))) {
     return { ok: false, error: '请选择 PDF、PNG、JPG、TIFF、BMP 或 WEBP 文件。' };
   }
@@ -419,7 +461,7 @@ ipcMain.handle('ocr:convert', (_event, request) => {
   const output = batch ? (customOutDir || path.dirname(ordered[0])) : nextOutput(ordered[0], suffix, extension, reserved, customOutDir);
 
   const workerOptions = {};
-  if (kind === 'images_pdf') {
+  if (['images_pdf', 'searchable_pdf'].includes(kind)) {
     const paper = options.paper ?? 'a4_portrait';
     if (!['a4_portrait', 'a4_landscape'].includes(paper)) return { ok: false, error: '请选择 A4 纵向或 A4 横向。' };
     workerOptions.paper = paper;
@@ -442,6 +484,19 @@ ipcMain.handle('ocr:convert', (_event, request) => {
   }
 
   lastTextOutput = '';
+  const workRoot = path.join(process.env.OCR_DEV_DATA || path.join(process.env.PROGRAMDATA || 'C:\\ProgramData', 'OCRConverter'), 'work');
+  const outputRoot = batch ? output : path.dirname(output);
+  let workDir, stagingDir;
+  try {
+    fs.mkdirSync(workRoot, { recursive: true });
+    workDir = fs.mkdtempSync(path.join(workRoot, 'ocr-job-'));
+    stagingDir = fs.mkdtempSync(path.join(outputRoot, '.ocr-output-'));
+  } catch (error) {
+    cleanupJob({ workDir, workRoot, stagingDir, outputRoot });
+    return { ok: false, error: `无法创建结果文件，请检查目录写入权限：${error.message}` };
+  }
+  workerOptions._job_work = workDir;
+  workerOptions._staging_root = stagingDir;
   const jobId = nextJobId++;
   currentJob = {
     id: jobId,
@@ -454,6 +509,7 @@ ipcMain.handle('ocr:convert', (_event, request) => {
     result: null,
     cancelled: false,
     settled: false,
+    workDir, workRoot, stagingDir, outputRoot,
   };
 
   try {
@@ -463,6 +519,7 @@ ipcMain.handle('ocr:convert', (_event, request) => {
     proc.stdin.write(payload, 'utf8');
     return { ok: true, output };
   } catch (error) {
+    cleanupJob(currentJob);
     currentJob = null;
     killWorkerProcess();
     return { ok: false, error: error.message };

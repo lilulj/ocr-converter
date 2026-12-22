@@ -16,7 +16,7 @@ from pathlib import Path
 import pymupdf
 from PIL import Image
 
-from pdf_tasks import IMAGE_SUFFIXES, _image_bytes
+from pdf_tasks import IMAGE_SUFFIXES, _image_bytes, _append_image_page, _paper_size
 
 MAX_OCR_EDGE = 2200
 
@@ -54,10 +54,11 @@ def _raster_page(page, folder: Path, index: int) -> Path:
     return target
 
 
-def _insert_layer(page, lines: list[tuple[str, list[float]]], width: int, height: int) -> int:
+def _insert_layer(page, lines: list[tuple[str, list[float]]], width: int, height: int, area=None) -> int:
     if width < 1 or height < 1 or page.rect.width <= 0 or page.rect.height <= 0:
         return 0
     count = 0
+    area = area if area is not None else page.rect
     for raw_text, box in lines:
         text = re.sub(r"[\r\n]+", " ", raw_text).strip()
         if not text:
@@ -65,16 +66,17 @@ def _insert_layer(page, lines: list[tuple[str, list[float]]], width: int, height
         x0, y0, x1, y1 = box
         if x1 <= x0 or y1 <= y0:
             continue
-        box_width = (x1 - x0) / width * page.rect.width
-        box_height = (y1 - y0) / height * page.rect.height
+        box_width = (x1 - x0) / width * area.width
+        box_height = (y1 - y0) / height * area.height
         unit_width = pymupdf.get_text_length(text, fontname="china-s", fontsize=1)
         size = min(24.0, max(2.0, box_height * 0.8))
         if unit_width > 0:
             size = min(size, max(1.0, box_width / unit_width))
-        px = max(0.0, min(page.rect.width - 1.0, x0 / width * page.rect.width))
-        py = max(size, min(page.rect.height - 0.5, y1 / height * page.rect.height))
-        page.insert_text((px, py), text, fontname="china-s", fontsize=size,
-                         render_mode=3, overlay=True)
+        px = max(0.0, min(page.rect.width - 1.0, area.x0 + x0 / width * area.width))
+        py = max(size, min(page.rect.height - 0.5, area.y0 + y1 / height * area.height))
+        point = pymupdf.Point(px, py) * page.derotation_matrix
+        page.insert_text(point, text, fontname="china-s", fontsize=size,
+                         render_mode=3, overlay=True, rotate=page.rotation)
         count += 1
     return count
 
@@ -122,8 +124,9 @@ def _run_ocr_batch(items: list[tuple[int, Path]], emit, total_pages: int, base_d
     return results
 
 
-def run(kind: str, source: Path, output: Path, emit) -> dict:
+def run(kind: str, source: Path, output: Path, emit, options: dict | None = None) -> dict:
     started = time.perf_counter()
+    options = options or {}
     if kind not in {"text", "searchable_pdf"}:
         raise ValueError("不支持的 OCR 操作。")
     if not source.is_file() or source.suffix.lower() not in IMAGE_SUFFIXES | {".pdf"}:
@@ -196,9 +199,9 @@ def run(kind: str, source: Path, output: Path, emit) -> dict:
                     lines, parsed_width, parsed_height = ocr_map[idx]
                     texts.append("\n".join(text for text, _ in lines))
                     if doc is not None:
-                        page = doc.new_page(width=width, height=height)
-                        page.insert_image(page.rect, stream=content)
-                        line_count += _insert_layer(page, lines, parsed_width, parsed_height)
+                        page_width, page_height = _paper_size(options.get("paper", "a4_portrait"))
+                        page, area = _append_image_page(doc, content, page_width, page_height)
+                        line_count += _insert_layer(page, lines, parsed_width, parsed_height, area)
 
                 if doc is not None:
                     if not any(text.strip() for text in texts):

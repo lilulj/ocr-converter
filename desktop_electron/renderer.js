@@ -12,6 +12,37 @@ let elapsedTimer = null;
 let lastProgressBase = '准备就绪';
 const insertionSettings = new Map();
 
+function selectionStatus() {
+  if (kind === 'insert_images') {
+    if (!sources.some(item => extension(item) === 'pdf')) return '请添加一个原 PDF，再选择要插入的图片。';
+    if (!sources.some(item => images.has(extension(item)))) return '请至少添加一张要插入的图片。';
+  }
+  return sources.length ? '文件已准备好，可以开始处理。' : '选择文件后开始处理';
+}
+
+function invalidateResult() {
+  if (running) return;
+  output = '';
+  $('#openButton').hidden = true;
+  $('#reviewNote').hidden = true;
+  $('#textResult').hidden = true;
+  setProgress(0, '准备就绪');
+  setStatus(selectionStatus());
+}
+
+function refreshSelection() {
+  $('#dropzone').hidden = sources.length > 0;
+  $('#selectedFile').hidden = !sources.length;
+  $('#startButton').disabled = running || !validForMode(sources);
+  if (sources.length) {
+    $('#fileType').textContent = sources.length > 1 ? String(sources.length) : extension(sources[0]).toUpperCase();
+    $('#fileName').textContent = sources.length > 1 ? `已选择 ${sources.length} 个文件` : fileName(sources[0]);
+    $('#fileDetails').textContent = sources.length > 1 ? sources.map(fileName).join(' → ') : sources[0];
+    $('#fileDetails').title = sources.join('\n');
+  }
+  if (kind === 'insert_images') renderInsertRows();
+}
+
 function renderInsertRows() {
   const rows = $('#insertRows');
   rows.replaceChildren();
@@ -21,10 +52,7 @@ function renderInsertRows() {
     const name = document.createElement('span'); name.textContent = `原 PDF：${fileName(pdf)}`; name.title = pdf;
     const remove = document.createElement('button'); remove.type = 'button'; remove.textContent = '移除 PDF';
     remove.addEventListener('click', () => {
-      sources = sources.filter(item => item !== pdf); renderInsertRows();
-      $('#fileName').textContent = `已选择 ${sources.length} 个文件`;
-      $('#fileDetails').textContent = sources.map(fileName).join(' → ');
-      $('#startButton').disabled = true;
+      sources = sources.filter(item => item !== pdf); refreshSelection(); invalidateResult();
     });
     row.append(name, remove); rows.append(row);
   }
@@ -46,14 +74,12 @@ function renderInsertRows() {
     page.type = 'number'; page.min = '1'; page.step = '1'; page.value = setting.page;
     page.setAttribute('aria-label', `${fileName(source)} 对应原 PDF 页码`);
     page.hidden = ['start', 'end'].includes(setting.position);
-    position.addEventListener('change', () => { setting.position = position.value; page.hidden = ['start', 'end'].includes(position.value); });
-    page.addEventListener('input', () => { setting.page = Number(page.value); });
+    position.addEventListener('change', () => { setting.position = position.value; page.hidden = ['start', 'end'].includes(position.value); invalidateResult(); });
+    page.addEventListener('input', () => { setting.page = Number(page.value); invalidateResult(); });
     const remove = document.createElement('button'); remove.type = 'button'; remove.textContent = '移除';
     remove.addEventListener('click', () => {
       sources = sources.filter(item => item !== source); insertionSettings.delete(source);
-      $('#fileName').textContent = `已选择 ${sources.length} 个文件`;
-      $('#fileDetails').textContent = sources.map(fileName).join(' → ');
-      renderInsertRows(); $('#startButton').disabled = !validForMode(sources);
+      refreshSelection(); invalidateResult();
     });
     row.append(name, position, page, remove); rows.append(row);
   }
@@ -105,6 +131,7 @@ const actionLabels = {
 };
 
 function updateFilePrompt() {
+  $('#imagesPdfOptions').hidden = !(kind === 'images_pdf' || (kind === 'searchable_pdf' && sources.some(item => images.has(extension(item)))));
   $('#chooseButton').textContent = ['images_pdf', 'document_enhance'].includes(kind) ? '选择图片' : ['pdf_images', 'extract_pdf'].includes(kind) ? '选择 PDF' : '选择文件';
   $('#sourceTypes').textContent = ['images_pdf', 'document_enhance'].includes(kind) ? 'PNG / JPG / TIFF / BMP / WEBP' : ['pdf_images', 'extract_pdf'].includes(kind) ? '仅支持 PDF' : 'PDF / PNG / JPG / TIFF / BMP / WEBP';
   $('#dropTitle').textContent = ['images_pdf', 'document_enhance'].includes(kind) ? '把图片拖到这里（可多张）' : ['pdf_images', 'extract_pdf'].includes(kind) ? '把 PDF 拖到这里' : '把 PDF 或图片拖到这里（可多选）';
@@ -162,7 +189,7 @@ function setFiles(paths) {
   if (kind === 'insert_images') clean = [...new Set([...sources, ...clean])];
   const partialInsert = kind === 'insert_images' && clean.every(item => supported.has(extension(item))) && clean.filter(item => extension(item) === 'pdf').length <= 1;
   if (!validForMode(clean) && !partialInsert) {
-    if (kind === 'insert_images') { setStatus('请选择一个 PDF 和图片；更换 PDF 前请先切换功能清空选择。', 'error'); return; }
+    if (kind === 'insert_images') { setStatus('请选择一个 PDF 和图片；更换 PDF 前请先移除已选 PDF。', 'error'); return; }
     setStatus(['images_pdf', 'document_enhance'].includes(kind) ? '请选择图片文件（PNG / JPG / TIFF / BMP / WEBP）。'
       : ['pdf_images', 'extract_pdf'].includes(kind) ? (kind === 'extract_pdf' && clean.length > 1 ? '拆分/提取 PDF 每次仅支持选择一个 PDF 文件。' : '请选择 PDF 文件。')
       : '请选择 PDF 或图片文件。', 'error');
@@ -170,21 +197,9 @@ function setFiles(paths) {
   }
   sources = [...clean].sort((a, b) => fileName(a).localeCompare(fileName(b), 'zh-CN', { numeric: true }));
   if (kind === 'insert_images') sources.sort((a, b) => Number(extension(b) === 'pdf') - Number(extension(a) === 'pdf'));
-  output = '';
-  $('#dropzone').hidden = true;
-  $('#selectedFile').hidden = false;
-  $('#fileType').textContent = sources.length > 1 ? String(sources.length) : extension(sources[0]).toUpperCase();
-  $('#fileName').textContent = sources.length > 1 ? `已选择 ${sources.length} ${['images_pdf', 'document_enhance'].includes(kind) ? '张图片' : '个文件'}` : fileName(sources[0]);
-  $('#fileDetails').textContent = sources.length > 1 ? sources.map(fileName).join(' → ') : sources[0];
-  $('#fileDetails').title = sources.join('\n');
+  refreshSelection();
+  invalidateResult();
   updateFilePrompt();
-  $('#startButton').disabled = running || !validForMode(sources);
-  if (kind === 'insert_images') renderInsertRows();
-  $('#openButton').hidden = true;
-  $('#reviewNote').hidden = true;
-  $('#textResult').hidden = true;
-  setStatus('文件已准备好，可以开始处理。');
-  setProgress(0, '准备就绪');
 }
 
 function setKind(value) {
@@ -209,7 +224,7 @@ function setKind(value) {
   $('#insertOptions').hidden = value !== 'insert_images';
   $('#pageOptions').hidden = value !== 'extract_pdf';
   $('#dpiOptions').hidden = value !== 'pdf_images';
-  $('#imagesPdfOptions').hidden = value !== 'images_pdf';
+  $('#imagesPdfOptions').hidden = !['images_pdf', 'searchable_pdf'].includes(value);
   $('#enhanceOptions').hidden = value !== 'document_enhance';
   if (sources.length && !validForMode(sources)) {
     sources = [];
@@ -233,7 +248,7 @@ function setKind(value) {
     text: '识别后可预览、复制全部文字，也会保存 TXT',
     images_pdf: '图片统一为 A4 页面，按文件名顺序排列；等比例缩放居中，不拉伸、不裁剪。可选纵向或横向',
     pdf_images: '每页导出一张 PNG，可在下方选择 150 / 200 / 300 DPI',
-    searchable_pdf: '保留原页面，添加可搜索的文字层',
+    searchable_pdf: 'PDF 保留原页面；图片统一为所选 A4 纸张。添加可搜索文字层，画面内容不裁剪',
     extract_pdf: '页码留空时处理全部页面；可拆成单页或提取为一个 PDF',
   }[value];
   updateFilePrompt();
@@ -285,9 +300,10 @@ async function start() {
   $('#textResult').hidden = true;
   setStatus('正在启动处理任务…');
   setProgress(null, '正在启动');
+  $('#progressHeading').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   try {
     const options = {};
-    if (kind === 'images_pdf') options.paper = $('#imagesPaper').value;
+    if (['images_pdf', 'searchable_pdf'].includes(kind)) options.paper = $('#imagesPaper').value;
     if (kind === 'document_enhance') options.enhance_style = $('#enhanceStyle').value;
     if (kind === 'insert_images') options.insertions = sources.slice(1).map(source => insertionSettings.get(source));
     if (customOutputDir) options.output_dir = customOutputDir;
@@ -362,7 +378,7 @@ function finishSuccess(event) {
   }
   if (!event.result?.batch && event.result?.needs_review) {
     $('#reviewNote').textContent = kind === 'word'
-      ? '扫描件文字与表格来自 OCR，请核对关键数字与排版。'
+      ? (event.result.layout_fallback ? '部分页面未能使用原版精排，已改用流式排版。请核对这些页面的版式和内容。' : '扫描件文字与表格来自 OCR，请核对关键数字与排版。')
       : kind === 'ppt'
       ? 'PPT 的文字框可以编辑；表格、图形和未识别部分保留为页面图片。请核对文字位置与关键数字。'
       : kind === 'searchable_pdf' ? '搜索层文字来自 OCR，关键数字和名称请核对。原页面画面保持不变。'
@@ -391,7 +407,7 @@ for (const button of document.querySelectorAll('[data-window]')) {
 
 const closeDialog = $('#closeDialog');
 const rememberClose = $('#rememberClose');
-let rememberedCloseAction = '';
+let rememberedCloseAction = 'quit';
 
 function openCloseModal() {
   rememberClose.checked = ['minimize', 'quit'].includes(rememberedCloseAction);
@@ -405,7 +421,7 @@ async function handleCloseClick(forcePrompt) {
   if (!forcePrompt) {
     try {
       const fresh = await window.ocr.getClosePreference();
-      rememberedCloseAction = ['minimize', 'quit'].includes(fresh) ? fresh : '';
+      rememberedCloseAction = fresh === 'minimize' ? 'minimize' : 'quit';
     } catch { /* use cached */ }
   }
   if (!forcePrompt && !running && rememberedCloseAction === 'minimize') {
@@ -421,7 +437,7 @@ async function handleCloseClick(forcePrompt) {
 
 async function executeCloseChoice(action) {
   const remember = rememberClose.checked;
-  rememberedCloseAction = remember ? action : '';
+  rememberedCloseAction = remember ? action : 'quit';
   closeDialog.close();
   await window.ocr.closeAction(action, remember);
 }
@@ -438,12 +454,17 @@ closeDialog.addEventListener('click', event => { if (event.target === closeDialo
 $('#imageDpi').addEventListener('change', () => {
   localStorage.setItem('ocr-pdf-image-dpi', $('#imageDpi').value);
   window.ocr.setPrefs({ dpi: $('#imageDpi').value });
+  invalidateResult();
 });
 
 $('#wordLayout').addEventListener('change', () => {
   localStorage.setItem('ocr-word-layout', $('#wordLayout').value);
   window.ocr.setPrefs({ wordLayout: $('#wordLayout').value });
+  invalidateResult();
 });
+
+$('#imagesPaper').addEventListener('change', () => { window.ocr.setPrefs({ paper: $('#imagesPaper').value }); invalidateResult(); });
+$('#enhanceStyle').addEventListener('change', () => { window.ocr.setPrefs({ enhanceStyle: $('#enhanceStyle').value }); invalidateResult(); });
 
 $('#chooseButton').addEventListener('click', event => { event.stopPropagation(); chooseFile(); });
 $('#addInsertFiles').addEventListener('click', chooseFile);
@@ -480,13 +501,13 @@ $('#outputDirButton').addEventListener('click', async () => {
   const chosen = await window.ocr.chooseOutputDir();
   if (chosen) {
     customOutputDir = chosen;
-    updateOutputDirDisplay();
+    invalidateResult(); updateOutputDirDisplay();
   }
 });
 $('#resetDirButton').addEventListener('click', () => {
   if (running) return;
   customOutputDir = '';
-  updateOutputDirDisplay();
+  invalidateResult(); updateOutputDirDisplay();
 });
 
 for (const button of document.querySelectorAll('.format-option')) button.addEventListener('click', () => setKind(button.dataset.kind));
@@ -499,7 +520,8 @@ for (const button of document.querySelectorAll('.mode-tab')) button.addEventList
 });
 $('#startButton').addEventListener('click', start);
 $('#cancelButton').addEventListener('click', cancelConversion);
-$('#splitEach').addEventListener('change', updateActionLabel);
+$('#splitEach').addEventListener('change', () => { updateActionLabel(); invalidateResult(); });
+$('#pageRange').addEventListener('input', () => invalidateResult());
 $('#openButton').addEventListener('click', async () => {
   const ok = await window.ocr.openOutput(output);
   if (!ok) setStatus('结果文件已被移动或删除，无法打开。', 'error');
@@ -556,6 +578,8 @@ window.ocr.getPrefs().then(prefs => {
   if (['150', '200', '300'].includes(dpi)) $('#imageDpi').value = dpi;
   const layout = prefs.wordLayout || localStorage.getItem('ocr-word-layout');
   if (['exact', 'flow'].includes(layout)) $('#wordLayout').value = layout;
+  if (['a4_portrait', 'a4_landscape'].includes(prefs.paper)) $('#imagesPaper').value = prefs.paper;
+  if (['color', 'bw'].includes(prefs.enhanceStyle)) $('#enhanceStyle').value = prefs.enhanceStyle;
   if (['minimize', 'quit'].includes(prefs.closeAction)) rememberedCloseAction = prefs.closeAction;
 }).catch(() => {});
 $('#themeButton').addEventListener('click', () => themeDialog.showModal());

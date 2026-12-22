@@ -1,0 +1,12 @@
+{
+  "offline_socket_blocked": true,
+  "passed": 1,
+  "failed": 0,
+  "tests": [
+    {
+      "name": "searchable_image",
+      "status": "passed",
+      "seconds": 27.81
+    }
+  ]
+}

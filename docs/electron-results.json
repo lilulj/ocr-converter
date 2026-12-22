@@ -1,0 +1,61 @@
+{
+  "native_picker_responses_stubbed": true,
+  "actual_renderer_ipc_and_offline_worker": true,
+  "tests": [
+    {
+      "name": "word",
+      "status": "passed",
+      "seconds": 0.646
+    },
+    {
+      "name": "excel",
+      "status": "passed",
+      "seconds": 0.183
+    },
+    {
+      "name": "ppt",
+      "status": "passed",
+      "seconds": 0.271
+    },
+    {
+      "name": "text",
+      "status": "passed",
+      "seconds": 0.105
+    },
+    {
+      "name": "searchable_pdf",
+      "status": "passed",
+      "seconds": 0.064
+    },
+    {
+      "name": "images_pdf",
+      "status": "passed",
+      "seconds": 0.125
+    },
+    {
+      "name": "pdf_images",
+      "status": "passed",
+      "seconds": 0.107
+    },
+    {
+      "name": "extract_pdf",
+      "status": "passed",
+      "seconds": 0.048
+    },
+    {
+      "name": "insert_images",
+      "status": "passed",
+      "seconds": 0.077
+    },
+    {
+      "name": "document_enhance",
+      "status": "passed",
+      "seconds": 0.141
+    },
+    {
+      "name": "all_theme_buttons",
+      "status": "passed",
+      "seconds": 0.051
+    }
+  ]
+}

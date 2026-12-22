@@ -35,7 +35,11 @@ try {
     $testExe = Join-Path $electronDir 'OCRConverter.exe'
     $alreadyRunning = Get-CimInstance Win32_Process -Filter "Name='OCRConverter.exe'" |
         Where-Object { $_.ExecutablePath -eq $testExe }
-    if ($alreadyRunning) { throw 'Close the existing local test window before restarting this launcher.' }
+    if ($alreadyRunning) {
+        Start-Process -FilePath $testExe -WorkingDirectory $project -WindowStyle Normal | Out-Null
+        Write-Output 'The local test app is already running. Its existing window was activated. Restart it after editing source.'
+        exit 0
+    }
     # Refresh the unpackaged desktop shell from source; customer installations are untouched.
     $target = Join-Path $electronDir 'resources\app'
     New-Item -ItemType Directory -Path $target -Force | Out-Null

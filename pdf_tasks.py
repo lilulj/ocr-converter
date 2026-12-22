@@ -89,13 +89,21 @@ def _image_bytes(frame: Image.Image) -> tuple[bytes, float, float]:
     return buffer.getvalue(), width * scale, height * scale
 
 
-def _append_image_page(doc, content: bytes, width: float, height: float) -> None:
+def _paper_size(paper: str) -> tuple[float, float]:
+    if paper not in {"a4_portrait", "a4_landscape"}:
+        raise ValueError("请选择 A4 纵向或 A4 横向。")
+    size = 210 * 72 / 25.4, 297 * 72 / 25.4
+    return size if paper == "a4_portrait" else size[::-1]
+
+
+def _append_image_page(doc, content: bytes, width: float, height: float):
     """All image-to-PDF paths share aspect-preserving placement and a 5 mm margin."""
     page = doc.new_page(width=width, height=height)
     # Very small source PDF pages still need a positive placement rectangle.
     margin = min(5 * 72 / 25.4, width * 0.05, height * 0.05)
     area = pymupdf.Rect(margin, margin, width - margin, height - margin)
-    page.insert_image(area, stream=content, keep_proportion=True)
+    xref = page.insert_image(area, stream=content, keep_proportion=True)
+    return page, page.get_image_rects(xref)[0]
 
 
 def run(kind: str, sources: list[Path], output: Path, emit: Emit, options: dict | None = None) -> dict:
@@ -165,12 +173,8 @@ def run(kind: str, sources: list[Path], output: Path, emit: Emit, options: dict 
         return {"pages": len(pages), "source_pages": source_page_count, "split_each": bool(options.get("split_each"))}
     if kind == "images_pdf":
         paper = options.get("paper", "a4_portrait")
-        if paper not in {"a4_portrait", "a4_landscape"}:
-            raise ValueError("请选择 A4 纵向或 A4 横向。")
         # PDF uses points, not pixels. Every input frame must share one paper size.
-        page_width, page_height = 210 * 72 / 25.4, 297 * 72 / 25.4
-        if paper == "a4_landscape":
-            page_width, page_height = page_height, page_width
+        page_width, page_height = _paper_size(paper)
         doc = pymupdf.open()
         page_count = 0
         try:
