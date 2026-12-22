@@ -56,8 +56,8 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--gold-dark
 .format-option { display: inline-flex; align-items: center; justify-content: center; flex: none; gap: 6px; height: 32px; min-width: 0; padding: 0 9px; border: 1px solid transparent; border-radius: 5px; color: var(--muted); background: transparent; line-height: 1; }
 .format-option:hover { color: var(--ink); background: var(--paper-2); border-color: var(--line); }
 .format-option.selected { color: var(--gold-dark); background: var(--gold-pale); border-color: var(--line); }
-.format-option strong { display: block; font-size: 12px; font-weight: 500; white-space: nowrap; }
-.format-option.selected strong { font-weight: 700; }
+/* Keep text metrics identical in every state so adjacent tabs never shift. */
+.format-option strong { display: block; font-size: 12px; font-weight: 600; white-space: nowrap; }
 .format-option small, .format-icon, .format-option .radio { display: none; }
 .source-body { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable; }
 .mode-tip { display: flex; align-items: start; gap: 7px; margin: 0 0 12px; color: var(--muted); font-size: 11px; line-height: 1.5; }

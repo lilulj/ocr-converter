@@ -26,20 +26,20 @@
   "scope": "Historical full functional regression; source_sha256 is the pre-interface snapshot, not the current UI.",
   "interface_verification": {
     "packaged": false,
-    "total_checks": 39,
+    "total_checks": 40,
     "failed": 0,
     "desktop_and_renderer": 20,
-    "actual_electron_and_layout": 19,
+    "actual_electron_and_layout": 20,
     "report": "docs/interface-results.json",
     "full_backend_suite_rerun": false,
     "backend_conversion_source_changed": false,
     "source_sha256": {
       "desktop_electron/index.html": "b0217ea72218f50ac1563a321440ce5f70efc3821856a948cb67bef9593c0399",
       "desktop_electron/renderer.js": "86e4df7fc0d0e30172125f2611839b1ef5a97df4b5ec236f3efe38aa4df2e8aa",
-      "desktop_electron/style.css": "ae229465a3921253fdbc70f65995b20285cf877951ea2dcc4c20ae7789382bc1",
+      "desktop_electron/style.css": "47a803a45e830d611ce34498b441b721604030a1404ba906599ac03e142baa3f",
       "desktop_electron/workbench-theme.css": "623babdb89f84954fd92aa7ad267452a8062e8099f63f0f89adcaf056a48350b",
       "tests/renderer.test.cjs": "a86ef10c1750583e505b8d855eaec87f25f8dd0d8c87293c9ee3c00c36282302",
-      "tests/interface_checks.cjs": "7434f4d74875b33ad0108c6265a03cd19ef67589c24b32eef60fdba969d3cbce",
+      "tests/interface_checks.cjs": "69b48c1d51c735a30ddc7b30c58117b542d007d70aec1148ff778769b8711123",
       "tests/electron_driver.cjs": "1d5fcda18e747f68a51c8e498a149f1ba9be327f4c38662382271516a4e56b18",
       "tests/electron_smoke.cjs": "4111ed07c9f659384d66ecaeb0c42c175a59f0600c6d524066cef24e82fe2904"
     }

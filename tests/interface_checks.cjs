@@ -20,6 +20,26 @@ module.exports=async function({window,js,wait,run,fixture,setSelection}){
  };
  await reset();
  for(const [width,height] of [[1050,720],[820,600],[1440,900]])await run(`layout_${width}x${height}`,async()=>{await resize(width,height);check(await geometry());});
+ await run('toolbar_tabs_do_not_move_when_selection_changes',async()=>{
+  const snapshot=()=>js(`Array.from(document.querySelectorAll('.tophead, .health, .format-list:not([hidden]) .format-option'),e=>{const r=e.getBoundingClientRect();return {name:e.dataset.kind||e.className,x:r.x,y:r.y,width:r.width,height:r.height}})`);
+  for(const [width,height] of [[820,600],[1050,720],[1440,900]]){
+   await resize(width,height);
+   for(const theme of ['classic','night']){
+    await js(`document.body.dataset.workbenchTheme=${JSON.stringify(theme)}`);
+    for(const group of ['recognize','pdf']){
+     await js(`document.querySelector('[data-group=${group}]').click()`);
+     const kinds=await js(`Array.from(document.querySelectorAll('[data-group-panel=${group}] [data-kind]'),e=>e.dataset.kind)`);
+     const baseline=await snapshot();
+     for(const kind of [...kinds,...kinds].reverse()){
+      await js(`document.querySelector('[data-kind=${kind}]').click();new Promise(r=>requestAnimationFrame(r))`);
+      const current=await snapshot();
+      for(let i=0;i<baseline.length;i++)for(const field of ['x','y','width','height'])if(Math.abs(current[i][field]-baseline[i][field])>.1)throw Error(`${width} ${theme} ${kind}: ${baseline[i].name}.${field} changed ${baseline[i][field]} -> ${current[i][field]}`);
+     }
+    }
+   }
+  }
+  await js("document.body.dataset.workbenchTheme='classic';document.querySelector('[data-kind=images_pdf]').click()");
+ });
  await run('all_ten_modes_share_one_sidebar_and_48px_toolbar',async()=>{
   await resize(820,600);
   for(const group of ['recognize','pdf']){
