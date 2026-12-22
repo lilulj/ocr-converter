@@ -8,11 +8,11 @@ Windows 10/11 x64 离线桌面工具。将 PDF、扫描件和图片转换为可�
 
 当前开发机可直接双击根目录的 `启动本地测试.cmd`。它使用已有的 Electron 桌面壳、本机 Python 依赖和离线模型运行源码，不执行安装或生成安装包。修改代码后关闭测试窗口，再双击启动即可。测试数据和偏好使用 `%LOCALAPPDATA%\OCRConverterDev`，与正式安装版分开。
 
-其他开发机需先按 `dev.example.json` 创建 `dev.local.json`，填写 Python 环境和 OCR 模型目录；还需准备 `desktop_dist/OCRConverterWorkbench` 桌面壳及 `models/background/isnet-general-use.onnx`。因此源码目录并非可直接发给任意空白电脑使用的免安装包。可运行 `powershell -File scripts/start-dev.ps1 -CheckOnly` 只检查运行环境。客户交付仍可使用离线安装包；开发测试完成后再打包。
+其他开发机需先按 `dev.example.json` 创建 `dev.local.json`，填写 Python 环境和 OCR 模型目录；还需准备 `desktop_dist/OCRConverterWorkbench` 桌面壳。因此源码目录并非可直接发给任意空白电脑使用的免安装包。可运行 `powershell -File scripts/start-dev.ps1 -CheckOnly` 只检查运行环境。客户交付仍可使用离线安装包；开发测试完成后再打包。
 
 新增“图片插入 PDF”：在“PDF / 图片工具”中选择该功能，添加一个 PDF 和图片，可为每张图片指定原 PDF 的某一页之前/之后，或放在开头/结尾。图片作为新页面加入，等比例居中，结果另存为新 PDF。
 
-新增“智能去背景”：本地识别图片主体，输出透明 PNG，支持批量。插入 PDF 时自动匹配所指定原页面的纸张尺寸，图片等比例缩放居中。
+“拍照文档增强”：用于手机拍纸张偏暗、阴影不均的问题，提亮纸面并淡化底色。可选彩色增强（保留印章/标记）或黑白扫描，离线批量输出 PNG。插入 PDF 时仍自动适配原页面尺寸。
 
 安装包放在 [Releases](https://github.com/lilulj/ocr-converter/releases)。安装时可选择盘符和目录，但安装路径请使用英文、数字等 ASCII 字符。详细操作见 [使用说明](README_交付.md)。
 

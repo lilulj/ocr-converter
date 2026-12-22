@@ -57,8 +57,7 @@ Source: "{#PackageSource}\*"; DestDir: "{app}\runtime\Lib\site-packages"; Exclud
 Source: "{#ModelSource}\*"; DestDir: "{app}\app\models\official_models"; Excludes: ".cache,.gitattributes"; Flags: recursesubdirs createallsubdirs
 Source: "{#AppSource}\worker_cli.py"; DestDir: "{app}\app"
 Source: "{#AppSource}\pdf_tasks.py"; DestDir: "{app}\app"
-Source: "{#AppSource}\background_tasks.py"; DestDir: "{app}\app"
-Source: "{#AppSource}\models\background\isnet-general-use.onnx"; DestDir: "{app}\app\models\background"
+Source: "{#AppSource}\document_enhance.py"; DestDir: "{app}\app"
 Source: "{#AppSource}\ppt_tasks.py"; DestDir: "{app}\app"
 Source: "{#AppSource}\text_tasks.py"; DestDir: "{app}\app"
 Source: "{#AppSource}\rebuild_mvp.py"; DestDir: "{app}\app"

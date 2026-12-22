@@ -5,8 +5,8 @@ const path = require('node:path');
 
 const IMAGES = new Set(['.png', '.jpg', '.jpeg', '.tif', '.tiff', '.bmp', '.webp']);
 const ALLOWED = new Set(['.pdf', ...IMAGES]);
-const MODES = new Set(['word', 'excel', 'ppt', 'text', 'searchable_pdf', 'images_pdf', 'pdf_images', 'extract_pdf', 'insert_images', 'remove_background']);
-const BATCHABLE = new Set(['word', 'excel', 'ppt', 'text', 'searchable_pdf', 'pdf_images', 'remove_background']);
+const MODES = new Set(['word', 'excel', 'ppt', 'text', 'searchable_pdf', 'images_pdf', 'pdf_images', 'extract_pdf', 'insert_images', 'document_enhance']);
+const BATCHABLE = new Set(['word', 'excel', 'ppt', 'text', 'searchable_pdf', 'pdf_images', 'document_enhance']);
 const MARKER = '@@OCR_PROGRESS@@';
 const READY_MARKER = '@@OCR_READY@@';
 const JOB_DONE_MARKER = '@@OCR_JOB_DONE@@';
@@ -315,7 +315,7 @@ ipcMain.handle('ocr:close-action', (_event, payload) => {
 
 ipcMain.handle('ocr:choose-file', async (_event, kind) => {
   if (!MODES.has(kind)) return null;
-  const imageOnly = ['images_pdf', 'remove_background'].includes(kind);
+  const imageOnly = ['images_pdf', 'document_enhance'].includes(kind);
   const pdfOnly = kind === 'pdf_images' || kind === 'extract_pdf';
   const multi = imageOnly || kind === 'insert_images' || BATCHABLE.has(kind);
   const result = await dialog.showOpenDialog(window, {
@@ -381,7 +381,7 @@ ipcMain.handle('ocr:convert', (_event, request) => {
     || options.insertions.some(item => !item || !['start', 'end', 'before', 'after'].includes(item.position)
       || (['before', 'after'].includes(item.position) && (!Number.isSafeInteger(item.page) || item.page < 1)))))
     return { ok: false, error: '请选择一个 PDF 和至少一张图片，并检查各图片的插入页码。' };
-  if (['images_pdf', 'remove_background'].includes(kind) && sources.some(source => !IMAGES.has(path.extname(source).toLowerCase())))
+  if (['images_pdf', 'document_enhance'].includes(kind) && sources.some(source => !IMAGES.has(path.extname(source).toLowerCase())))
     return { ok: false, error: '此操作只能选择图片。' };
   if (['pdf_images', 'extract_pdf'].includes(kind) && sources.some(source => path.extname(source).toLowerCase() !== '.pdf'))
     return { ok: false, error: '此操作需要选择 PDF 文件。' };
@@ -405,10 +405,10 @@ ipcMain.handle('ocr:convert', (_event, request) => {
     return { ok: false, error: '批量转换请从同一文件夹选择文件，或先指定统一保存目录。' };
 
   const suffix = { word: '', excel: '', ppt: '', text: '',
-    searchable_pdf: '_可搜索', images_pdf: '_合成', remove_background: '_去背景', insert_images: '_插入图片', pdf_images: '_图片',
+    searchable_pdf: '_可搜索', images_pdf: '_合成', document_enhance: '_扫描增强', insert_images: '_插入图片', pdf_images: '_图片',
     extract_pdf: options.split_each ? '_拆分' : '_提取' }[kind];
   const extension = { word: '.docx', excel: '.xlsx', ppt: '.pptx', text: '.txt',
-    searchable_pdf: '.pdf', images_pdf: '.pdf', remove_background: '.png', insert_images: '.pdf', pdf_images: '',
+    searchable_pdf: '.pdf', images_pdf: '.pdf', document_enhance: '.png', insert_images: '.pdf', pdf_images: '',
     extract_pdf: options.split_each ? '' : '.pdf' }[kind];
   const reserved = new Set();
   const outputs = batch ? ordered.map(source => {
@@ -419,6 +419,10 @@ ipcMain.handle('ocr:convert', (_event, request) => {
   const output = batch ? (customOutDir || path.dirname(ordered[0])) : nextOutput(ordered[0], suffix, extension, reserved, customOutDir);
 
   const workerOptions = {};
+  if (kind === 'document_enhance') {
+    if (!['color', 'bw'].includes(options.enhance_style)) return { ok: false, error: '请选择文档增强效果。' };
+    workerOptions.enhance_style = options.enhance_style;
+  }
   if (kind === 'insert_images') workerOptions.insertions = options.insertions.map(item => ({ page: item.page, position: item.position }));
   if (batch) workerOptions.outputs = outputs;
   if (kind === 'extract_pdf') {

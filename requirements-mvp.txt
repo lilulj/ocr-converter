@@ -10,4 +10,4 @@ numpy==2.3.5
 Pillow==12.1.0
 python-pptx==1.0.2
 
-onnxruntime==1.32.0
+opencv-python-headless==5.1.0.95

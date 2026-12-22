@@ -12,8 +12,7 @@ try {
     $electronDir = Join-Path $project 'desktop_dist\OCRConverterWorkbench'
     if ($config.electronDir) { $electronDir = [string]$config.electronDir }
     foreach ($required in @($python, (Join-Path $models 'PP-OCRv5_server_rec\inference.json'),
-        (Join-Path $electronDir 'OCRConverter.exe'), (Join-Path $electronDir 'ffmpeg.dll'),
-        (Join-Path $project 'models\background\isnet-general-use.onnx'))) {
+        (Join-Path $electronDir 'OCRConverter.exe'), (Join-Path $electronDir 'ffmpeg.dll'))) {
         if (!(Test-Path -LiteralPath $required -PathType Leaf)) { throw "Missing file: $required" }
     }
     $env:OCR_DEV_SOURCE = $project
@@ -29,7 +28,7 @@ try {
     $env:PYTHONPATH = $project
     Push-Location $project
     try {
-        & $python -c "import paddle, paddleocr, onnxruntime; from rebuild_mvp import model_options; from background_tasks import _session; model_options(); _session(); print('Local runtime and models OK')"
+        & $python -c "import paddle, paddleocr, cv2; from rebuild_mvp import model_options; from document_enhance import enhance; model_options(); print('Local runtime and models OK')"
         if ($LASTEXITCODE -ne 0) { throw 'Python dependencies or models failed to load.' }
     } finally { Pop-Location }
     if ($CheckOnly) { Write-Output 'Check passed. No installer or application was launched.'; exit 0 }

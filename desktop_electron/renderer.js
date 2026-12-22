@@ -1,7 +1,7 @@
 const $ = selector => document.querySelector(selector);
 const images = new Set(['png', 'jpg', 'jpeg', 'tif', 'tiff', 'bmp', 'webp']);
 const supported = new Set(['pdf', ...images]);
-const batchable = new Set(['word', 'excel', 'ppt', 'text', 'searchable_pdf', 'pdf_images', 'remove_background']);
+const batchable = new Set(['word', 'excel', 'ppt', 'text', 'searchable_pdf', 'pdf_images', 'document_enhance']);
 let sources = [];
 let kind = 'word';
 let running = false;
@@ -98,18 +98,18 @@ function extension(filePath) {
 }
 
 const actionLabels = {
-  insert_images: '开始插入并保存 PDF', remove_background: '开始智能去背景',
+  insert_images: '开始插入并保存 PDF', document_enhance: '开始文档增强',
   word: '开始转为 Word', excel: '开始转为 Excel', ppt: '开始转为 PPT',
   text: '开始提取文字', images_pdf: '开始合成 PDF',
   pdf_images: '开始导出图片', searchable_pdf: '开始生成 PDF', extract_pdf: '开始处理 PDF',
 };
 
 function updateFilePrompt() {
-  $('#chooseButton').textContent = kind === 'images_pdf' ? '选择图片' : ['pdf_images', 'extract_pdf'].includes(kind) ? '选择 PDF' : '选择文件';
-  $('#sourceTypes').textContent = kind === 'images_pdf' ? 'PNG / JPG / TIFF / BMP / WEBP' : ['pdf_images', 'extract_pdf'].includes(kind) ? '仅支持 PDF' : 'PDF / PNG / JPG / TIFF / BMP / WEBP';
-  $('#dropTitle').textContent = kind === 'images_pdf' ? '把图片拖到这里（可多张）' : ['pdf_images', 'extract_pdf'].includes(kind) ? '把 PDF 拖到这里' : '把 PDF 或图片拖到这里（可多选）';
+  $('#chooseButton').textContent = ['images_pdf', 'document_enhance'].includes(kind) ? '选择图片' : ['pdf_images', 'extract_pdf'].includes(kind) ? '选择 PDF' : '选择文件';
+  $('#sourceTypes').textContent = ['images_pdf', 'document_enhance'].includes(kind) ? 'PNG / JPG / TIFF / BMP / WEBP' : ['pdf_images', 'extract_pdf'].includes(kind) ? '仅支持 PDF' : 'PDF / PNG / JPG / TIFF / BMP / WEBP';
+  $('#dropTitle').textContent = ['images_pdf', 'document_enhance'].includes(kind) ? '把图片拖到这里（可多张）' : ['pdf_images', 'extract_pdf'].includes(kind) ? '把 PDF 拖到这里' : '把 PDF 或图片拖到这里（可多选）';
   $('#dropHint').textContent = batchable.has(kind) ? '多个文件会分别输出；所有处理均在本机完成' : '也可以点击右侧按钮选择；文件仅在本机处理';
-  $('#dropzone').setAttribute('aria-label', kind === 'images_pdf' ? '添加图片' : ['pdf_images', 'extract_pdf'].includes(kind) ? '添加 PDF' : '添加 PDF 或图片');
+  $('#dropzone').setAttribute('aria-label', ['images_pdf', 'document_enhance'].includes(kind) ? '添加图片' : ['pdf_images', 'extract_pdf'].includes(kind) ? '添加 PDF' : '添加 PDF 或图片');
 }
 
 function updateActionLabel() {
@@ -130,7 +130,7 @@ function updateOutputDirDisplay() {
 
 function validForMode(paths) {
   if (!paths.length || paths.some(item => !supported.has(extension(item)))) return false;
-  if (['images_pdf', 'remove_background'].includes(kind)) return paths.every(item => images.has(extension(item)));
+  if (['images_pdf', 'document_enhance'].includes(kind)) return paths.every(item => images.has(extension(item)));
   if (kind === 'insert_images') return paths.filter(item => extension(item) === 'pdf').length === 1 && paths.some(item => images.has(extension(item)));
   if (!batchable.has(kind) && paths.length !== 1) return false;
   return !['pdf_images', 'extract_pdf'].includes(kind) || paths.every(item => extension(item) === 'pdf');
@@ -144,6 +144,7 @@ function setControlsDisabled(disabled) {
   $('#splitEach').disabled = disabled;
   $('#imageDpi').disabled = disabled;
   $('#wordLayout').disabled = disabled;
+  $('#enhanceStyle').disabled = disabled;
   $('#outputDirButton').disabled = disabled;
   $('#resetDirButton').disabled = disabled;
   for (const control of $('#insertOptions').querySelectorAll('button,input,select')) control.disabled = disabled;
@@ -161,7 +162,7 @@ function setFiles(paths) {
   const partialInsert = kind === 'insert_images' && clean.every(item => supported.has(extension(item))) && clean.filter(item => extension(item) === 'pdf').length <= 1;
   if (!validForMode(clean) && !partialInsert) {
     if (kind === 'insert_images') { setStatus('请选择一个 PDF 和图片；更换 PDF 前请先切换功能清空选择。', 'error'); return; }
-    setStatus(kind === 'images_pdf' ? '请选择图片文件（PNG / JPG / TIFF / BMP / WEBP）。'
+    setStatus(['images_pdf', 'document_enhance'].includes(kind) ? '请选择图片文件（PNG / JPG / TIFF / BMP / WEBP）。'
       : ['pdf_images', 'extract_pdf'].includes(kind) ? (kind === 'extract_pdf' && clean.length > 1 ? '拆分/提取 PDF 每次仅支持选择一个 PDF 文件。' : '请选择 PDF 文件。')
       : '请选择 PDF 或图片文件。', 'error');
     return;
@@ -172,7 +173,7 @@ function setFiles(paths) {
   $('#dropzone').hidden = true;
   $('#selectedFile').hidden = false;
   $('#fileType').textContent = sources.length > 1 ? String(sources.length) : extension(sources[0]).toUpperCase();
-  $('#fileName').textContent = sources.length > 1 ? `已选择 ${sources.length} ${kind === 'images_pdf' ? '张图片' : '个文件'}` : fileName(sources[0]);
+  $('#fileName').textContent = sources.length > 1 ? `已选择 ${sources.length} ${['images_pdf', 'document_enhance'].includes(kind) ? '张图片' : '个文件'}` : fileName(sources[0]);
   $('#fileDetails').textContent = sources.length > 1 ? sources.map(fileName).join(' → ') : sources[0];
   $('#fileDetails').title = sources.join('\n');
   updateFilePrompt();
@@ -196,7 +197,7 @@ function setKind(value) {
   $('#reviewNote').hidden = true;
   $('#textResult').hidden = true;
   setProgress(0, '准备就绪');
-  const group = ['images_pdf', 'pdf_images', 'searchable_pdf', 'extract_pdf', 'insert_images', 'remove_background'].includes(value) ? 'pdf' : 'recognize';
+  const group = ['images_pdf', 'pdf_images', 'searchable_pdf', 'extract_pdf', 'insert_images', 'document_enhance'].includes(value) ? 'pdf' : 'recognize';
   for (const button of document.querySelectorAll('.mode-tab')) {
     const selected = button.dataset.group === group;
     button.classList.toggle('selected', selected);
@@ -207,6 +208,7 @@ function setKind(value) {
   $('#insertOptions').hidden = value !== 'insert_images';
   $('#pageOptions').hidden = value !== 'extract_pdf';
   $('#dpiOptions').hidden = value !== 'pdf_images';
+  $('#enhanceOptions').hidden = value !== 'document_enhance';
   if (sources.length && !validForMode(sources)) {
     sources = [];
     $('#dropzone').hidden = false;
@@ -221,7 +223,7 @@ function setKind(value) {
     setStatus(sources.length ? '文件已准备好，可以开始处理。' : '选择文件后开始处理');
   }
   $('#modeHint').textContent = {
-    remove_background: '自动识别主体，输出透明 PNG；复杂背景、发丝和半透明物体可能需要人工修边',
+    document_enhance: '手机拍的纸张偏黑、有阴影？自动提亮纸面、淡化灰底；彩色模式保留印章，黑白模式突出文字',
     insert_images: '先添加一个 PDF 和图片，再为每张图片选择位置；原文件保留，图片等比例居中放在新增页面上',
     word: '原生 PDF 保留原版式；扫描件/图片默认「原版精排」，仅输出 1 份高保真可编辑 Word',
     excel: '图片转 Excel 已支持，适合有清晰表格的文件',
@@ -283,6 +285,7 @@ async function start() {
   setProgress(null, '正在启动');
   try {
     const options = {};
+    if (kind === 'document_enhance') options.enhance_style = $('#enhanceStyle').value;
     if (kind === 'insert_images') options.insertions = sources.slice(1).map(source => insertionSettings.get(source));
     if (customOutputDir) options.output_dir = customOutputDir;
     if (kind === 'word') {

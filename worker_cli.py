@@ -18,7 +18,7 @@ from pathlib import Path
 MARKER = "@@OCR_PROGRESS@@"
 READY_MARKER = "@@OCR_READY@@"
 JOB_DONE_MARKER = "@@OCR_JOB_DONE@@"
-BATCHABLE = {"word", "excel", "ppt", "text", "searchable_pdf", "pdf_images", "remove_background"}
+BATCHABLE = {"word", "excel", "ppt", "text", "searchable_pdf", "pdf_images", "document_enhance"}
 ALL_KINDS = BATCHABLE | {"images_pdf", "extract_pdf", "insert_images"}
 
 
@@ -46,9 +46,9 @@ def setup_offline_env() -> None:
 
 
 def convert_one(kind: str, sources: list[Path], output: Path, progress, options: dict) -> dict:
-    if kind == "remove_background":
-        from background_tasks import run
-        return run(sources[0], output, progress)
+    if kind == "document_enhance":
+        from document_enhance import run
+        return run(sources[0], output, progress, options)
     if kind in {"text", "searchable_pdf"}:
         from text_tasks import run
         return run(kind, sources[0], output, progress)
