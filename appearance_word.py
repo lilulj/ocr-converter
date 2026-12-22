@@ -24,8 +24,9 @@ from PIL import Image, ImageOps
 
 def _fit_page(width_pt: float, height_pt: float) -> tuple[float, float]:
     """Word limits either page dimension to 22 inches."""
-    scale = min(1.0, 1584.0 / max(width_pt, height_pt))
-    return width_pt * scale, height_pt * scale
+    longest = max(1.0, width_pt, height_pt)
+    scale = min(1.0, 1584.0 / longest)
+    return max(1.0, width_pt) * scale, max(1.0, height_pt) * scale
 
 
 def _page_images(source: Path):
@@ -43,6 +44,8 @@ def _page_images(source: Path):
         for index in range(total):
             image.seek(index)
             frame = ImageOps.exif_transpose(image).convert("RGB")
+            if frame.width < 1 or frame.height < 1:
+                continue
             width_pt, height_pt = _fit_page(595.0, 595.0 * frame.height / frame.width)
             stream = io.BytesIO()
             frame.save(stream, format="PNG")
@@ -102,6 +105,7 @@ def create_reference_word(source: Path, output: Path, progress: Callable[[int, i
             progress(count, total)
     if count == 0:
         raise ValueError("原文件没有可用页面。")
+    output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="ocr-reference-", dir=output.parent) as temp:
         pending = Path(temp) / output.name
         doc.save(pending)

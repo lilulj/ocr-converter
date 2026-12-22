@@ -17,6 +17,12 @@ IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".webp"}
 
 
 def _validate(kind: str, sources: list[Path]) -> None:
+    if kind == "insert_images":
+        if (len(sources) < 2 or sources[0].suffix.lower() != ".pdf"
+                or any(p.suffix.lower() not in IMAGE_SUFFIXES for p in sources[1:])
+                or any(not p.is_file() for p in sources)):
+            raise ValueError("请选择一个 PDF 和至少一张图片。")
+        return
     if not sources or (kind != "images_pdf" and len(sources) != 1):
         raise ValueError("请选择所需数量的文件。")
     allowed = IMAGE_SUFFIXES if kind == "images_pdf" else {".pdf"}
@@ -26,11 +32,17 @@ def _validate(kind: str, sources: list[Path]) -> None:
 
 
 def _selected_pages(value: str, page_count: int) -> list[int]:
-    if not value.strip():
+    # Normalize common Chinese full-width separators/dashes for friendlier input.
+    normalized = re.sub(r"[，、；;]+", ",", value or "")
+    normalized = re.sub(r"[~～—–－]+", "-", normalized).strip()
+    if not normalized:
         return list(range(page_count))
     pages: set[int] = set()
-    for token in value.split(","):
-        match = re.fullmatch(r"\s*(\d+)\s*(?:-\s*(\d+)\s*)?", token)
+    tokens = [token.strip() for token in normalized.split(",") if token.strip()]
+    if not tokens:
+        return list(range(page_count))
+    for token in tokens:
+        match = re.fullmatch(r"(\d+)\s*(?:-\s*(\d+))?", token)
         if not match:
             raise ValueError("页码格式不正确，请输入 1-3,5 这样的页码。")
         first = int(match.group(1))
@@ -53,6 +65,7 @@ def _open_pdf(source: Path):
 
 
 def _save_pdf(doc, output: Path) -> None:
+    output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="ocr-pdf-", dir=output.parent) as temp:
         pending = Path(temp) / output.name
         doc.save(pending, garbage=3, deflate=True)
@@ -81,6 +94,45 @@ def run(kind: str, sources: list[Path], output: Path, emit: Emit, options: dict 
     options = options or {}
     if output.exists():
         raise FileExistsError(f"输出位置已存在：{output}")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    if kind == "insert_images":
+        insertions = options.get("insertions")
+        if not isinstance(insertions, list) or len(insertions) != len(sources) - 1:
+            raise ValueError("请为每张图片指定插入位置。")
+        with _open_pdf(sources[0]) as doc:
+            original_pages = doc.page_count
+            jobs = []
+            for index, (image, item) in enumerate(zip(sources[1:], insertions)):
+                if not isinstance(item, dict):
+                    raise ValueError("图片插入位置无效。")
+                position = item.get("position")
+                page = item.get("page")
+                if position in {"start", "end"}:
+                    slot = 0 if position == "start" else original_pages
+                    size_page = 0 if position == "start" else original_pages - 1
+                elif (position in {"before", "after"} and type(page) is int
+                      and 1 <= page <= original_pages):
+                    slot = page - 1 if position == "before" else page
+                    size_page = page - 1
+                else:
+                    raise ValueError(f"{image.name}：页码必须在 1 到 {original_pages} 之间。")
+                # Read the original page dimensions before inserting any new pages.
+                rect = doc[size_page].rect
+                jobs.append((slot, index, image, rect.width, rect.height))
+            added = 0
+            for done, (slot, _, image_path, width, height) in enumerate(sorted(jobs), 1):
+                with Image.open(image_path) as image, pymupdf.open() as part:
+                    for frame_index in range(max(1, int(getattr(image, "n_frames", 1)))):
+                        image.seek(frame_index)
+                        content, _, _ = _image_bytes(image)
+                        page = part.new_page(width=width, height=height)
+                        page.insert_image(page.rect, stream=content, keep_proportion=True)
+                    doc.insert_pdf(part, start_at=slot + added)
+                    added += part.page_count
+                emit(round(done / len(jobs) * 90), f"已插入 {done}/{len(jobs)} 张图片")
+            emit(95, "正在保存合并后的 PDF…")
+            _save_pdf(doc, output)
+        return {"pages": original_pages + added, "inserted_pages": added, "source_pages": original_pages}
     if kind == "extract_pdf":
         with _open_pdf(sources[0]) as source:
             source_page_count = source.page_count
@@ -109,7 +161,7 @@ def run(kind: str, sources: list[Path], output: Path, emit: Emit, options: dict 
         try:
             for index, source in enumerate(sources, 1):
                 with Image.open(source) as image:
-                    for frame_index in range(getattr(image, "n_frames", 1)):
+                    for frame_index in range(max(1, int(getattr(image, "n_frames", 1)))):
                         image.seek(frame_index)
                         content, width, height = _image_bytes(image)
                         page = doc.new_page(width=width, height=height)
@@ -122,18 +174,26 @@ def run(kind: str, sources: list[Path], output: Path, emit: Emit, options: dict 
             doc.close()
         return {"pages": page_count, "files": len(sources)}
 
+    try:
+        dpi = int(options.get("dpi", 150))
+    except (TypeError, ValueError):
+        dpi = 150
+    dpi = max(72, min(300, dpi))
+    max_edge = 5000 if dpi <= 150 else 7500
+
     with _open_pdf(sources[0]) as doc:
         with tempfile.TemporaryDirectory(prefix="ocr-pages-", dir=output.parent) as temp:
             pending = Path(temp) / output.name
             pending.mkdir()
             for index, page in enumerate(doc, 1):
                 if kind == "pdf_images":
-                    scale = min(150 / 72, 5000 / max(page.rect.width, page.rect.height))
+                    longest = max(1.0, page.rect.width, page.rect.height)
+                    scale = min(dpi / 72, max_edge / longest)
                     pix = page.get_pixmap(matrix=pymupdf.Matrix(scale, scale), alpha=False)
                     pix.save(pending / f"第{index:04d}页.png")
-                    message = f"已导出 {index}/{doc.page_count} 页图片"
+                    message = f"已导出 {index}/{doc.page_count} 页图片（{dpi} DPI）"
                 else:
                     raise ValueError("不支持的操作。")
                 emit(round(index / doc.page_count * 95), message)
             os.replace(pending, output)
-        return {"pages": doc.page_count, "files": len(sources)}
+        return {"pages": doc.page_count, "files": len(sources), "dpi": dpi}

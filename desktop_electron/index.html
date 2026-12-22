@@ -19,7 +19,7 @@
       <div class="window-controls">
         <button type="button" data-window="minimize" aria-label="最小化">−</button>
         <button type="button" data-window="maximize" aria-label="最大化">□</button>
-        <button type="button" data-window="close" aria-label="关闭">×</button>
+        <button type="button" data-window="close" id="closeWindowButton" aria-label="关闭" title="关闭（右键可重设关闭方式）">×</button>
       </div>
     </header>
     <div class="layout">
@@ -33,8 +33,6 @@
         <div class="nav-item active"><span class="nav-num">01</span><span><strong>转换文件</strong><small>PDF · 图片 → 常用格式</small></span></div>
         <div class="side-bottom">
           <button class="theme-button" id="themeButton" type="button" aria-haspopup="dialog" aria-controls="themeDialog"><span class="theme-dot" aria-hidden="true"></span><span>界面主题</span><small id="currentTheme">经典浅色</small></button>
-          <div class="close-preference"><label for="closeBehavior">点击 × 时</label><select id="closeBehavior" aria-label="点击关闭按钮时的操作"><option value="quit">直接退出</option><option value="minimize">最小化到任务栏</option></select></div>
-          <button class="quit-button" id="quitButton" type="button">退出程序</button>
           <div class="local-tag">LOCAL ONLY · 100% OFFLINE</div>
           <div class="side-note">文件仅在本机处理</div>
         </div>
@@ -56,14 +54,16 @@
               <button class="format-option" data-kind="text" type="button" aria-pressed="false"><span class="format-icon text">TXT</span><span><strong>提取文字</strong><small>预览、复制，保存为 .txt</small></span><i class="radio"></i></button>
             </div>
             <div class="format-list" data-group-panel="pdf" role="group" aria-label="PDF / 图片工具" hidden>
+              <button class="format-option" data-kind="remove_background" type="button" aria-pressed="false"><span class="format-icon image">抠</span><span><strong>智能去背景</strong><small>自动保留主体，透明 PNG</small></span><i class="radio"></i></button>
+              <button class="format-option" data-kind="insert_images" type="button" aria-pressed="false"><span class="format-icon pdf">+</span><span><strong>图片插入 PDF</strong><small>每张图片可指定插入页码</small></span><i class="radio"></i></button>
               <button class="format-option" data-kind="images_pdf" type="button" aria-pressed="false"><span class="format-icon pdf">PDF</span><span><strong>图片合成 PDF</strong><small>可选多张，按文件名顺序</small></span><i class="radio"></i></button>
-              <button class="format-option" data-kind="pdf_images" type="button" aria-pressed="false"><span class="format-icon image">图</span><span><strong>PDF 导出图片</strong><small>每页一张 PNG 图片</small></span><i class="radio"></i></button>
+              <button class="format-option" data-kind="pdf_images" type="button" aria-pressed="false"><span class="format-icon image">图</span><span><strong>PDF 导出图片</strong><small>每页一张 PNG，可选清晰度</small></span><i class="radio"></i></button>
               <button class="format-option" data-kind="searchable_pdf" type="button" aria-pressed="false"><span class="format-icon search">搜</span><span><strong>可搜索 PDF</strong><small>画面保留，增加文字层</small></span><i class="radio"></i></button>
               <button class="format-option" data-kind="extract_pdf" type="button" aria-pressed="false"><span class="format-icon extract">页</span><span><strong>拆分 / 提取 PDF 页</strong><small>按页码保存，原文件不变</small></span><i class="radio"></i></button>
             </div>
-            <div class="mode-tip"><span class="tip-mark" aria-hidden="true">i</span><span id="modeHint">扫描件首次加载模型可能需要约一分钟</span></div>
+            <div class="mode-tip"><span class="tip-mark" aria-hidden="true">i</span><span id="modeHint">原生 PDF 保留原版式；扫描件/图片默认「原版精排」，仅输出 1 份可编辑 Word</span></div>
           </section>
-          <section class="main-card" aria-labelledby="sourceHeading">
+          <section class="main-card" id="sourceCard" aria-labelledby="sourceHeading">
             <div class="card-head"><div><span class="step">02</span><h2 id="sourceHeading">选择原文件</h2></div><span class="card-note" id="sourceTypes">PDF / PNG / JPG / TIFF / BMP / WEBP</span></div>
             <div class="dropzone" id="dropzone" role="group" aria-label="添加原文件">
               <div class="drop-icon" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M12 5h16l8 8v27H12zM28 5v9h8M24 32V18m0 0-6 6m6-6 6 6"/></svg></div>
@@ -71,13 +71,31 @@
               <button id="chooseButton" type="button">选择文件</button>
             </div>
             <div class="selected-file" id="selectedFile" hidden><span class="file-type" id="fileType">PDF</span><span class="file-info"><b id="fileName"></b><small id="fileDetails"></small></span><button id="changeButton" type="button">更换文件</button></div>
-            <div class="page-options" id="pageOptions" hidden><label for="pageRange">页码</label><input id="pageRange" type="text" inputmode="numeric" placeholder="留空表示全部，例如 1-3,5" aria-label="需要处理的页码"><label class="check-option"><input id="splitEach" type="checkbox" checked>每页单独保存</label></div>
-            <div class="action-row"><span class="output-hint">结果保存在原文件旁边，不覆盖原件</span><button class="primary-button" id="startButton" type="button" disabled><span id="startLabel">开始转为 Word</span><span class="button-arrow" aria-hidden="true">→</span></button></div>
+            <div class="dpi-options" id="wordOptions"><label for="wordLayout">版式还原</label><select id="wordLayout" aria-label="Word 版式还原方式"><option value="exact" selected>原版精排（推荐 · 最接近原格式，文字表格均可编辑）</option><option value="flow">流式排版（段落自动重排，适合大段改写）</option></select></div>
+            <div id="insertOptions" hidden><p>选择一个 PDF 和图片（可分次添加）。页码均指原 PDF；每张图片新增一页，同一位置按下方顺序插入。</p><button id="addInsertFiles" type="button">添加 PDF / 图片</button><div id="insertRows"></div></div>
+            <div class="page-options" id="pageOptions" hidden><label for="pageRange">页码</label><input id="pageRange" type="text" inputmode="numeric" placeholder="留空表示全部，例如 1-3,5（支持中文逗号）" aria-label="需要处理的页码"><label class="check-option"><input id="splitEach" type="checkbox" checked>每页单独保存</label></div>
+            <div class="dpi-options" id="dpiOptions" hidden><label for="imageDpi">导出清晰度</label><select id="imageDpi" aria-label="导出图片清晰度"><option value="150" selected>150 DPI（标准 · 体积适中）</option><option value="200">200 DPI（清晰）</option><option value="300">300 DPI（高清打印）</option></select></div>
+            <div class="action-row">
+              <div class="output-bar">
+                <span class="output-hint" id="outputHint">结果保存在原文件旁边，不覆盖原件</span>
+                <button class="inline-link" id="outputDirButton" type="button">更改目录</button>
+                <button class="inline-link" id="resetDirButton" type="button" hidden>恢复原目录</button>
+              </div>
+              <div class="action-buttons">
+                <button class="cancel-button" id="cancelButton" type="button" hidden>取消转换</button>
+                <button class="primary-button" id="startButton" type="button" disabled><span id="startLabel">开始转为 Word</span><span class="button-arrow" aria-hidden="true">→</span></button>
+              </div>
+            </div>
           </section>
           <section class="progress-card" aria-labelledby="progressHeading" aria-live="polite">
             <div class="progress-head"><div><span class="step">03</span><h2 id="progressHeading">转换进度</h2></div><span class="progress-percent" id="progressPercent">准备就绪</span></div>
             <div class="progress-track" id="progressTrack" role="progressbar" aria-label="转换进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="progress-fill" id="progressFill"></div></div>
-            <div class="progress-foot"><span id="statusText">选择文件后开始处理</span><button id="openButton" type="button" hidden>打开结果文件夹 ↗</button></div>
+            <div class="progress-foot">
+              <span id="statusText">选择文件后开始处理</span>
+              <div class="progress-actions">
+                <button id="openButton" type="button" hidden>打开结果文件夹 ↗</button>
+              </div>
+            </div>
             <div class="review-note" id="reviewNote" hidden></div>
             <div class="text-result" id="textResult" hidden><div class="text-result-head"><strong>识别文字预览</strong><button id="copyButton" type="button">复制全部文字</button></div><pre id="textPreview"></pre><small id="textPreviewHint"></small></div>
           </section>
@@ -86,5 +104,27 @@
     </div>
   </div>
   <dialog class="theme-dialog" id="themeDialog" aria-labelledby="themeTitle"><div class="theme-dialog-header"><div><span class="section-code">APPEARANCE</span><h2 id="themeTitle">界面主题</h2></div><button class="close-dialog" id="themeClose" type="button" aria-label="关闭">×</button></div><p>选择喜欢的界面配色，立即应用；转换结果不受影响。</p><div class="theme-options" id="themeOptions"></div></dialog>
+  <dialog class="close-modal" id="closeDialog" aria-labelledby="closeDialogTitle">
+    <div class="theme-dialog-header">
+      <div><span class="section-code">CLOSE WINDOW</span><h2 id="closeDialogTitle">关闭窗口</h2></div>
+      <button class="close-dialog" id="closeDialogCancel" type="button" aria-label="取消">×</button>
+    </div>
+    <p id="closeDialogDesc">请选择点击右上角 × 时的操作：</p>
+    <div class="close-warning" id="closeBusyWarning" hidden>当前正在转换文件：选择「最小化」会继续在后台处理，选择「退出程序」将中止当前任务。</div>
+    <div class="close-actions">
+      <button class="close-choice" id="chooseMinimize" type="button">
+        <strong>最小化到任务栏</strong>
+        <small>收起窗口，随时切回继续使用</small>
+      </button>
+      <button class="close-choice danger" id="chooseQuit" type="button">
+        <strong id="chooseQuitLabel">直接退出程序</strong>
+        <small id="chooseQuitHint">关闭窗口并释放后台转换引擎</small>
+      </button>
+    </div>
+    <div class="close-modal-foot">
+      <label class="check-option"><input id="rememberClose" type="checkbox">记住我的选择，下次不再提示</label>
+      <span class="close-foot-tip">右键 × 可重设</span>
+    </div>
+  </dialog>
 </body>
 </html>

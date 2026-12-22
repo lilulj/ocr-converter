@@ -1,4 +1,8 @@
-"""Offline conversion worker. One JSON progress event per line."""
+"""Offline conversion worker. One JSON progress event per line.
+
+Supports both one-shot CLI mode and persistent warm daemon mode (--serve)
+so loaded OCR models stay warm in RAM across consecutive conversions.
+"""
 
 from __future__ import annotations
 
@@ -7,21 +11,15 @@ import os
 import shutil
 import sys
 import tempfile
+import time
 import traceback
 from pathlib import Path
 
 MARKER = "@@OCR_PROGRESS@@"
-BATCHABLE = {"word", "excel", "ppt", "text", "searchable_pdf", "pdf_images"}
-
-
-def next_reference_path(source: Path, folder: Path) -> Path:
-    base = folder / f"{source.stem}_原样对照"
-    target = Path(f"{base}.docx")
-    index = 2
-    while target.exists():
-        target = Path(f"{base}_{index}.docx")
-        index += 1
-    return target
+READY_MARKER = "@@OCR_READY@@"
+JOB_DONE_MARKER = "@@OCR_JOB_DONE@@"
+BATCHABLE = {"word", "excel", "ppt", "text", "searchable_pdf", "pdf_images", "remove_background"}
+ALL_KINDS = BATCHABLE | {"images_pdf", "extract_pdf", "insert_images"}
 
 
 def emit(percent: int | None, message: str, **extra: object) -> None:
@@ -29,7 +27,27 @@ def emit(percent: int | None, message: str, **extra: object) -> None:
                               ensure_ascii=False), flush=True)
 
 
+def setup_offline_env() -> None:
+    # The installer always carries local models. Block any fallback download.
+    os.environ["OCR_OFFLINE_BUNDLE"] = "1"
+    os.environ["PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK"] = "True"
+    os.environ["HF_HUB_OFFLINE"] = "1"
+    os.environ["TRANSFORMERS_OFFLINE"] = "1"
+    common_data = Path(os.environ.get("PROGRAMDATA", r"C:\ProgramData")) / "OCRConverter"
+    cache_dir = common_data / "cache"
+    work_dir = common_data / "work"
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    work_dir.mkdir(parents=True, exist_ok=True)
+    os.environ["PADDLE_PDX_CACHE_HOME"] = str(cache_dir)
+    os.environ["TEMP"] = str(work_dir)
+    os.environ["TMP"] = str(work_dir)
+    tempfile.tempdir = str(work_dir)
+
+
 def convert_one(kind: str, sources: list[Path], output: Path, progress, options: dict) -> dict:
+    if kind == "remove_background":
+        from background_tasks import run
+        return run(sources[0], output, progress)
     if kind in {"text", "searchable_pdf"}:
         from text_tasks import run
         return run(kind, sources[0], output, progress)
@@ -50,31 +68,105 @@ def convert_one(kind: str, sources: list[Path], output: Path, progress, options:
             safe_source = Path(input_tmp) / ("input" + source.suffix.lower())
             shutil.copyfile(source, safe_source)
         if kind == "word":
-            def editable_progress(percent, message):
-                progress(None if percent is None else round(percent * 0.88), message)
-            result = convert(safe_source, output, editable_progress)
+            layout_mode = options.get("layout_mode", "exact")
+            if layout_mode not in {"exact", "flow"}:
+                layout_mode = "exact"
+            result = convert(safe_source, output, progress, layout_mode=layout_mode)
             if "scan" in result.get("page_routes", []):
                 result["needs_review"] = True
-                reference = next_reference_path(source, output.parent)
-                try:
-                    from appearance_word import create_reference_word
-                    create_reference_word(source, reference,
-                        lambda index, total: progress(88 + round(index / total * 10),
-                                                      f"正在生成原样对照版 {index}/{total} 页"))
-                    result["reference_word"] = str(reference)
-                except Exception as exc:
-                    result["reference_error"] = f"{type(exc).__name__}: {exc}"
-                    progress(98, "可编辑版已完成，原样对照版生成失败")
-                result["note"] = "可编辑版供修改文字；原样对照版逐页嵌入原画面，页面图像不可编辑。请对照核对识别文字和布局。"
+                result["note"] = "扫描件识别结果已输出为单个可编辑 Word，请核对关键数字与排版。"
         else:
             result = convert_to_excel(safe_source, output, progress)
     result["source"] = str(source.resolve())
-    output.with_suffix(".review.json").write_text(
-        json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
     return result
 
 
+def execute_job(kind: str, sources: list[Path], output: Path, options: dict) -> int:
+    started = time.perf_counter()
+    if not sources or any(not source.is_file() for source in sources):
+        emit(None, "输入文件不存在", error="请选择存在的文件")
+        return 2
+    if kind not in ALL_KINDS:
+        emit(None, "参数错误", error="不支持的操作")
+        return 2
+    if len(sources) > 1 and kind not in BATCHABLE | {"images_pdf", "insert_images"}:
+        emit(None, "参数错误", error="此操作只能选择一个文件")
+        return 2
+    if kind in BATCHABLE and len(sources) > 1:
+        outputs = options.get("outputs")
+        if not isinstance(outputs, list) or len(outputs) != len(sources) or any(not isinstance(item, str) for item in outputs):
+            emit(None, "参数错误", error="批量输出位置无效")
+            return 2
+        if any(not Path(item).parent.is_dir() for item in outputs):
+            emit(None, "参数错误", error="批量输出目录不存在")
+            return 2
+
+    try:
+        if kind in BATCHABLE and len(sources) > 1:
+            successes = []
+            failures = []
+            item_options = {k: v for k, v in options.items() if k != "outputs"}
+            for index, (source, target) in enumerate(zip(sources, options["outputs"])):
+                def item_progress(percent, message, **_extra):
+                    fraction = (max(0, min(100, percent)) / 100) if percent is not None else 0
+                    overall = round((index + fraction) / len(sources) * 100)
+                    emit(overall, f"第 {index + 1}/{len(sources)} 个 · {source.name}：{message}")
+                try:
+                    result = convert_one(kind, [source], Path(target), item_progress, item_options)
+                    successes.append({"file": source.name, "output": target,
+                                      "needs_review": bool(result.get("needs_review"))})
+                except Exception as exc:
+                    failures.append({"file": source.name, "error": f"{type(exc).__name__}: {exc}"})
+                emit(round((index + 1) / len(sources) * 100), f"已处理 {index + 1}/{len(sources)} 个文件")
+            if not successes:
+                emit(None, "批量转换失败", error="所有文件均处理失败：" + "；".join(f"{item['file']}：{item['error']}" for item in failures))
+                return 1
+            summary = {"batch": True, "total": len(sources), "success": len(successes),
+                       "failed": len(failures), "outputs": successes, "errors": failures,
+                       "elapsed_seconds": round(time.perf_counter() - started, 2),
+                       "needs_review": any(item["needs_review"] for item in successes)}
+            emit(100, "批量处理完成", result=summary)
+            return 0
+        result = convert_one(kind, sources, output, emit, options)
+        if isinstance(result, dict) and "elapsed_seconds" not in result:
+            result["elapsed_seconds"] = round(time.perf_counter() - started, 2)
+        emit(100, "处理完成", result=result)
+        return 0
+    except Exception as exc:
+        emit(None, "转换失败", error=f"{type(exc).__name__}: {exc}", details=traceback.format_exc())
+        return 1
+
+
+def serve_loop() -> int:
+    setup_offline_env()
+    print(READY_MARKER, flush=True)
+    for raw_line in sys.stdin:
+        line = raw_line.strip()
+        if not line:
+            continue
+        job_id = None
+        try:
+            req = json.loads(line)
+            if not isinstance(req, dict):
+                raise ValueError("任务请求无效")
+            job_id = req.get("id")
+            if req.get("command") == "quit":
+                return 0
+            kind = str(req.get("kind", ""))
+            sources = [Path(item) for item in req.get("sources", [])]
+            output = Path(str(req.get("output", "")))
+            options = req.get("options") if isinstance(req.get("options"), dict) else {}
+            code = execute_job(kind, sources, output, options)
+        except Exception as exc:
+            emit(None, "参数错误", error=f"{type(exc).__name__}: {exc}")
+            code = 2
+        print(JOB_DONE_MARKER + json.dumps({"id": job_id, "code": code}, ensure_ascii=False), flush=True)
+    return 0
+
+
 def main() -> int:
+    if len(sys.argv) == 2 and sys.argv[1] == "--serve":
+        return serve_loop()
     if len(sys.argv) not in {4, 5}:
         emit(None, "参数错误", error="需要操作类型、输入文件列表和输出位置")
         return 2
@@ -92,69 +184,8 @@ def main() -> int:
     except (TypeError, ValueError):
         emit(None, "参数错误", error="处理选项无效")
         return 2
-    if not sources or any(not source.is_file() for source in sources):
-        emit(None, "输入文件不存在", error="请选择存在的文件")
-        return 2
-    if kind not in {"word", "excel", "ppt", "text", "searchable_pdf", "images_pdf", "pdf_images", "extract_pdf"}:
-        emit(None, "参数错误", error="不支持的操作")
-        return 2
-    if len(sources) > 1 and kind not in BATCHABLE | {"images_pdf"}:
-        emit(None, "参数错误", error="此操作只能选择一个文件")
-        return 2
-    if kind in BATCHABLE and len(sources) > 1:
-        outputs = options.get("outputs")
-        if not isinstance(outputs, list) or len(outputs) != len(sources) or any(not isinstance(item, str) for item in outputs):
-            emit(None, "参数错误", error="批量输出位置无效")
-            return 2
-        if any(not Path(item).parent.is_dir() for item in outputs):
-            emit(None, "参数错误", error="批量输出目录不存在")
-            return 2
-    # The installer always carries local models. Block any fallback download.
-    os.environ["OCR_OFFLINE_BUNDLE"] = "1"
-    os.environ["PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK"] = "True"
-    os.environ["HF_HUB_OFFLINE"] = "1"
-    os.environ["TRANSFORMERS_OFFLINE"] = "1"
-    common_data = Path(os.environ.get("PROGRAMDATA", r"C:\ProgramData")) / "OCRConverter"
-    cache_dir = common_data / "cache"
-    work_dir = common_data / "work"
-    cache_dir.mkdir(parents=True, exist_ok=True)
-    work_dir.mkdir(parents=True, exist_ok=True)
-    os.environ["PADDLE_PDX_CACHE_HOME"] = str(cache_dir)
-    os.environ["TEMP"] = str(work_dir)
-    os.environ["TMP"] = str(work_dir)
-    tempfile.tempdir = str(work_dir)
-    try:
-        if kind in BATCHABLE and len(sources) > 1:
-            successes = []
-            failures = []
-            for index, (source, target) in enumerate(zip(sources, options["outputs"])):
-                def item_progress(percent, message, **_extra):
-                    fraction = (max(0, min(100, percent)) / 100) if percent is not None else 0
-                    overall = round((index + fraction) / len(sources) * 100)
-                    emit(overall, f"第 {index + 1}/{len(sources)} 个 · {source.name}：{message}")
-                try:
-                    result = convert_one(kind, [source], Path(target), item_progress, {})
-                    successes.append({"file": source.name, "output": target,
-                                      "reference_word": result.get("reference_word"),
-                                      "reference_error": result.get("reference_error"),
-                                      "needs_review": bool(result.get("needs_review"))})
-                except Exception as exc:
-                    failures.append({"file": source.name, "error": f"{type(exc).__name__}: {exc}"})
-                emit(round((index + 1) / len(sources) * 100), f"已处理 {index + 1}/{len(sources)} 个文件")
-            if not successes:
-                emit(None, "批量转换失败", error="所有文件均处理失败：" + "；".join(f"{item['file']}：{item['error']}" for item in failures))
-                return 1
-            summary = {"batch": True, "total": len(sources), "success": len(successes),
-                       "failed": len(failures), "outputs": successes, "errors": failures,
-                       "needs_review": any(item["needs_review"] for item in successes)}
-            emit(100, "批量处理完成", result=summary)
-            return 0
-        result = convert_one(kind, sources, output, emit, options)
-        emit(100, "处理完成", result=result)
-        return 0
-    except Exception as exc:
-        emit(None, "转换失败", error=f"{type(exc).__name__}: {exc}", details=traceback.format_exc())
-        return 1
+    setup_offline_env()
+    return execute_job(kind, sources, output, options)
 
 
 if __name__ == "__main__":

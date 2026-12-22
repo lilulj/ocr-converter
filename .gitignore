@@ -2,6 +2,7 @@
 __pycache__/
 *.py[cod]
 node_modules/
+models/
 desktop_build/
 desktop_dist/
 runtime_seed/
