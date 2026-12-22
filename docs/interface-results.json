@@ -1,0 +1,101 @@
+{
+  "native_picker_responses_stubbed": true,
+  "actual_renderer_ipc_and_offline_worker": true,
+  "tests": [
+    {
+      "name": "word",
+      "status": "passed",
+      "seconds": 0.768
+    },
+    {
+      "name": "excel",
+      "status": "passed",
+      "seconds": 0.141
+    },
+    {
+      "name": "ppt",
+      "status": "passed",
+      "seconds": 0.2
+    },
+    {
+      "name": "text",
+      "status": "passed",
+      "seconds": 0.094
+    },
+    {
+      "name": "searchable_pdf",
+      "status": "passed",
+      "seconds": 0.061
+    },
+    {
+      "name": "images_pdf",
+      "status": "passed",
+      "seconds": 0.109
+    },
+    {
+      "name": "pdf_images",
+      "status": "passed",
+      "seconds": 0.092
+    },
+    {
+      "name": "extract_pdf",
+      "status": "passed",
+      "seconds": 0.06
+    },
+    {
+      "name": "insert_images",
+      "status": "passed",
+      "seconds": 0.047
+    },
+    {
+      "name": "document_enhance",
+      "status": "passed",
+      "seconds": 0.133
+    },
+    {
+      "name": "all_theme_buttons",
+      "status": "passed",
+      "seconds": 0.034
+    },
+    {
+      "name": "layout_1050x720",
+      "status": "passed",
+      "seconds": 0.019
+    },
+    {
+      "name": "layout_820x600",
+      "status": "passed",
+      "seconds": 0.066
+    },
+    {
+      "name": "layout_1440x900",
+      "status": "passed",
+      "seconds": 0.017
+    },
+    {
+      "name": "all_ten_modes_share_one_sidebar_and_48px_toolbar",
+      "status": "passed",
+      "seconds": 0.029
+    },
+    {
+      "name": "dark_layout_and_theme_alignment",
+      "status": "passed",
+      "seconds": 0.062
+    },
+    {
+      "name": "eighty_long_files_keep_actions_visible",
+      "status": "passed",
+      "seconds": 0.04
+    },
+    {
+      "name": "long_insert_list_keeps_execution_anchored",
+      "status": "passed",
+      "seconds": 0.014
+    },
+    {
+      "name": "error_explains_recovery_and_keeps_technical_detail",
+      "status": "passed",
+      "seconds": 0.052
+    }
+  ]
+}

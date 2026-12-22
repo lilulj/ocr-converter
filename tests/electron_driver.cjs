@@ -40,6 +40,7 @@ app.whenReady().then(async()=>{
    }
    await js("document.querySelector('[data-theme=classic]').click();document.querySelector('#themeClose').click()");
   });
+  if(process.env.OCR_INTERFACE_CHECK==='1')await require('./interface_checks.cjs')({window,js,wait,run,fixture,setSelection:paths=>{selection=paths}});
  }catch(error){records.push({name:'driver',status:'failed',error:String(error)});}
  finally{fs.writeFileSync(process.env.OCR_REGRESSION_REPORT,JSON.stringify({native_picker_responses_stubbed:true,actual_renderer_ipc_and_offline_worker:true,tests:records},null,2));app.quit();}
 });

@@ -3,7 +3,7 @@
   --paper-2: #f7f8fa;
   --white: #fff;
   --ink: #20232a;
-  --muted: #737987;
+  --muted: #626a77;
   --line: #dfe2e8;
   --gold: #4779e5;
   --gold-dark: #315fc2;
@@ -12,6 +12,21 @@
   --red: #c73c42;
   --shadow: 0 12px 30px #202a4012;
   --font: "Microsoft YaHei UI", "Segoe UI", sans-serif;
+  --chrome-bg: #141414;
+  --chrome-ink: #f7f7f8;
+  --chrome-hover: #ffffff20;
+  --on-accent: #ffffff;
+  --modal-overlay: #11182780;
+  --dialog-shadow: 0 22px 70px #10172840;
+  --danger-pale: #c73c4214;
+  --format-word: #2d65c7;
+  --format-excel: #20844c;
+  --format-ppt: #cb5c35;
+  --format-pdf: #a63b3b;
+  --format-image: #6867ad;
+  --format-text: #576678;
+  --format-search: #8053a6;
+  --format-extract: #347a82;
 }
 
 [data-workbench-theme="sage"] {

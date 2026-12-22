@@ -50,3 +50,33 @@ test('layout fallback is disclosed instead of claiming exact layout succeeded',a
  const h=await harness(t);h.event({type:'done',output:'C:/result.docx',elapsedMs:100,result:{needs_review:true,layout_fallback:true}});
  assert.equal(h.$('#reviewNote').hidden,false);assert.match(h.$('#reviewNote').textContent,/流式/);
 });
+
+test('expanded batch list removes inputs and invalidates stale results',async t=>{
+ const h=await harness(t);h.run("setKind('images_pdf');setFiles(['C:/page2.png','C:/page1.png','C:/page3.png'])");
+ assert.equal(h.$('#fileListToggle').hidden,false);assert.equal(h.$('#fileList').hidden,true);
+ h.$('#fileListToggle').handlers.click();assert.equal(h.$('#fileList').children.length,3);
+ assert.equal(h.$('#fileList').children[0].children[1].textContent,'page1.png');
+ h.event({type:'done',output:'C:/old.pdf',elapsedMs:100,result:{}});
+ h.$('#fileList').children[0].children[2].handlers.click();
+ assert.equal(h.$('#openButton').hidden,true);assert.equal(h.$('#fileList').children.length,2);
+ await h.run('start()');const remove=h.$('#fileList').children[0].children[2];assert.equal(remove.disabled,true);
+ remove.handlers.click();assert.equal(h.run('sources.length'),2);h.event({type:'cancelled'});
+ h.$('#fileList').children[0].children[2].handlers.click();assert.equal(h.$('#fileListToggle').hidden,true);assert.equal(h.$('#fileList').hidden,true);
+});
+
+test('long tooltip summaries preserve the original file path',async t=>{
+ const h=await harness(t);const original='C:/'+ '长文件名'.repeat(30)+'.png';
+ h.run(`setFiles([${JSON.stringify(original)}])`);
+ assert.ok(h.$('#fileDetails').title.length<=40);assert.equal(h.$('#fileDetails').textContent,original);
+ assert.equal(h.run('sources[0]'),original);
+});
+
+test('errors keep technical details folded and clear when inputs change',async t=>{
+ const h=await harness(t);h.run("setFiles(['C:/sample.pdf'])");
+ const message='Error: No handler registered for convert';h.event({type:'error',message});
+ assert.match(h.$('#statusText').textContent,/重启|重新/);assert.equal(h.$('#statusText').dataset.state,'error');
+ assert.equal(h.$('#errorDetails').hidden,false);assert.equal(h.$('#errorDetails').open,false);
+ assert.equal(h.$('#errorTechnical').textContent,message);
+ h.$('#errorDetails').open=true;h.run("setFiles(['C:/next.pdf'])");assert.equal(h.$('#errorDetails').hidden,true);assert.equal(h.$('#errorDetails').open,false);
+ h.event({type:'error',message:'RuntimeError: internal failure'});h.run("setKind('excel')");assert.equal(h.$('#errorDetails').hidden,true);
+});

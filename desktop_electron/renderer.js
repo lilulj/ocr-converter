@@ -10,7 +10,13 @@ let customOutputDir = '';
 let runStartedAt = 0;
 let elapsedTimer = null;
 let lastProgressBase = '准备就绪';
+let showFileList = false;
 const insertionSettings = new Map();
+
+function shortTitle(value) {
+  const text = String(value).replace(/\s+/g, ' ');
+  return text.length > 40 ? text.slice(0, 39) + '…' : text;
+}
 
 function selectionStatus() {
   if (kind === 'insert_images') {
@@ -26,6 +32,8 @@ function invalidateResult() {
   $('#openButton').hidden = true;
   $('#reviewNote').hidden = true;
   $('#textResult').hidden = true;
+  $('#errorDetails').hidden = true;
+  $('#errorDetails').open = false;
   setProgress(0, '准备就绪');
   setStatus(selectionStatus());
 }
@@ -38,9 +46,35 @@ function refreshSelection() {
     $('#fileType').textContent = sources.length > 1 ? String(sources.length) : extension(sources[0]).toUpperCase();
     $('#fileName').textContent = sources.length > 1 ? `已选择 ${sources.length} 个文件` : fileName(sources[0]);
     $('#fileDetails').textContent = sources.length > 1 ? sources.map(fileName).join(' → ') : sources[0];
-    $('#fileDetails').title = sources.join('\n');
+    $('#fileDetails').title = shortTitle(sources.length > 1 ? `已选 ${sources.length} 个文件，请展开文件列表查看` : sources[0]);
   }
   if (kind === 'insert_images') renderInsertRows();
+  renderFileList();
+}
+
+function renderFileList() {
+  const available = sources.length > 1 && kind !== 'insert_images';
+  if (!available) showFileList = false;
+  $('#fileListToggle').hidden = !available;
+  $('#fileListToggle').textContent = showFileList ? '收起文件列表' : `查看文件列表（${sources.length}）`;
+  $('#fileListToggle').setAttribute('aria-expanded', String(showFileList));
+  const list = $('#fileList');
+  list.hidden = !showFileList;
+  list.replaceChildren();
+  if (!showFileList) return;
+  sources.forEach((source, index) => {
+    const row = document.createElement('li');
+    const order = document.createElement('span'); order.className = 'file-order'; order.textContent = String(index + 1).padStart(2, '0');
+    const name = document.createElement('span'); name.className = 'file-list-name'; name.textContent = fileName(source); name.title = shortTitle(source);
+    const remove = document.createElement('button'); remove.type = 'button'; remove.textContent = '移除'; remove.disabled = running;
+    remove.setAttribute('aria-label', `移除 ${fileName(source)}`);
+    remove.addEventListener('click', () => {
+      if (running) return;
+      sources = sources.filter(item => item !== source);
+      refreshSelection(); invalidateResult();
+    });
+    row.append(order, name, remove); list.append(row);
+  });
 }
 
 function renderInsertRows() {
@@ -49,7 +83,7 @@ function renderInsertRows() {
   const pdf = sources.find(item => extension(item) === 'pdf');
   if (pdf) {
     const row = document.createElement('div'); row.className = 'insert-row';
-    const name = document.createElement('span'); name.textContent = `原 PDF：${fileName(pdf)}`; name.title = pdf;
+    const name = document.createElement('span'); name.textContent = `原 PDF：${fileName(pdf)}`; name.title = shortTitle(pdf);
     const remove = document.createElement('button'); remove.type = 'button'; remove.textContent = '移除 PDF';
     remove.addEventListener('click', () => {
       sources = sources.filter(item => item !== pdf); refreshSelection(); invalidateResult();
@@ -63,7 +97,7 @@ function renderInsertRows() {
     row.className = 'insert-row';
     const name = document.createElement('span');
     name.textContent = fileName(source);
-    name.title = source;
+    name.title = shortTitle(source);
     const position = document.createElement('select');
     position.setAttribute('aria-label', `${fileName(source)} 插入位置`);
     for (const [value, label] of [['start', '第一页之前'], ['end', '最后一页之后'], ['before', '指定页之前'], ['after', '指定页之后']]) {
@@ -127,7 +161,7 @@ const actionLabels = {
   insert_images: '开始插入并保存 PDF', document_enhance: '开始文档增强',
   word: '开始转为 Word', excel: '开始转为 Excel', ppt: '开始转为 PPT',
   text: '开始提取文字', images_pdf: '开始合成 PDF',
-  pdf_images: '开始导出图片', searchable_pdf: '开始生成 PDF', extract_pdf: '开始处理 PDF',
+  pdf_images: '开始导出图片', searchable_pdf: '开始生成可搜索 PDF', extract_pdf: '开始处理 PDF',
 };
 
 function updateFilePrompt() {
@@ -146,7 +180,7 @@ function updateActionLabel() {
 function updateOutputDirDisplay() {
   if (customOutputDir) {
     $('#outputHint').textContent = `保存到：${customOutputDir}`;
-    $('#outputHint').title = customOutputDir;
+    $('#outputHint').title = shortTitle(customOutputDir);
     $('#resetDirButton').hidden = false;
   } else {
     $('#outputHint').textContent = '结果保存在原文件旁边，不覆盖原件';
@@ -176,6 +210,7 @@ function setControlsDisabled(disabled) {
   $('#outputDirButton').disabled = disabled;
   $('#resetDirButton').disabled = disabled;
   for (const control of $('#insertOptions').querySelectorAll('button,input,select')) control.disabled = disabled;
+  for (const control of $('#fileList').querySelectorAll('button')) control.disabled = disabled;
   if (!disabled && kind === 'insert_images') $('#startButton').disabled = !validForMode(sources);
   $('#cancelButton').hidden = !disabled;
   $('#cancelButton').disabled = false;
@@ -208,10 +243,12 @@ function setKind(value) {
     sources = []; insertionSettings.clear(); $('#selectedFile').hidden = true; $('#startButton').disabled = true;
   }
   kind = value;
+  $('#taskTitle').textContent = actionLabels[value]?.replace(/^开始/, '') || '文件转换';
   output = '';
   $('#openButton').hidden = true;
   $('#reviewNote').hidden = true;
   $('#textResult').hidden = true;
+  $('#errorDetails').hidden = true;
   setProgress(0, '准备就绪');
   const group = ['images_pdf', 'pdf_images', 'searchable_pdf', 'extract_pdf', 'insert_images', 'document_enhance'].includes(value) ? 'pdf' : 'recognize';
   for (const button of document.querySelectorAll('.mode-tab')) {
@@ -253,6 +290,7 @@ function setKind(value) {
   }[value];
   updateFilePrompt();
   updateActionLabel();
+  renderFileList();
   for (const button of document.querySelectorAll('.format-option')) {
     const selected = button.dataset.kind === value;
     button.classList.toggle('selected', selected);
@@ -298,6 +336,8 @@ async function start() {
   $('#openButton').hidden = true;
   $('#reviewNote').hidden = true;
   $('#textResult').hidden = true;
+  $('#errorDetails').hidden = true;
+  $('#errorDetails').open = false;
   setStatus('正在启动处理任务…');
   setProgress(null, '正在启动');
   $('#progressHeading').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -342,7 +382,18 @@ function finishError(message) {
   updateActionLabel();
   setControlsDisabled(false);
   setProgress(0, '转换失败');
-  setStatus(message || '转换失败，请重试。', 'error');
+  const detail = String(message || '转换失败，未提供详细原因。');
+  let description = detail.replace(/^\w*(?:Error|Exception):\s*/, '');
+  if (/No handler registered|Error invoking remote method/i.test(detail)) description = '程序接口尚未加载，请完全关闭后重新打开本地测试版。';
+  else if (/没有找到.*表格/.test(detail)) description = '未识别到可提取的表格，请检查原文件是否有清晰表格。';
+  else if (/已加密|password/i.test(detail)) description = 'PDF 受密码保护，请先使用可正常访问的版本。';
+  else if (/模型.*缺|缺少.*模型/.test(detail)) description = '本地识别模型不完整，请检查安装或本地测试环境。';
+  else if (/MemoryError|ResourceExhausted|out of memory/i.test(detail)) description = '可用内存不足，请关闭其他程序或减少一次处理的页数后重试。';
+  else if (!/[\u4e00-\u9fff]/.test(description)) description = '处理未完成，请检查文件或保存目录。下方可查看详细原因。';
+  $('#errorTechnical').textContent = detail;
+  $('#errorDetails').open = false;
+  $('#errorDetails').hidden = false;
+  setStatus(description, 'error');
 }
 
 function finishSuccess(event) {
@@ -468,6 +519,7 @@ $('#enhanceStyle').addEventListener('change', () => { window.ocr.setPrefs({ enha
 
 $('#chooseButton').addEventListener('click', event => { event.stopPropagation(); chooseFile(); });
 $('#addInsertFiles').addEventListener('click', chooseFile);
+$('#fileListToggle').addEventListener('click', () => { showFileList = !showFileList; renderFileList(); });
 $('#changeButton').addEventListener('click', chooseFile);
 $('#dropzone').addEventListener('click', chooseFile);
 
