@@ -4,6 +4,7 @@ const supported = new Set(['pdf', ...images]);
 const batchable = new Set(['word', 'excel', 'ppt', 'text', 'searchable_pdf', 'pdf_images', 'document_enhance']);
 let sources = [];
 let kind = null;
+let modeRevision = 0;
 let running = false;
 let output = '';
 let customOutputDir = '';
@@ -50,6 +51,7 @@ function refreshSelection() {
   }
   if (kind === 'insert_images') renderInsertRows();
   renderFileList();
+  updateFilePrompt();
 }
 
 function renderFileList() {
@@ -219,6 +221,7 @@ function setControlsDisabled(disabled) {
 }
 
 function setFiles(paths) {
+  if (running) return;
   let clean = (paths || []).filter(Boolean);
   if (!clean.length) return;
   if (kind === 'insert_images') clean = [...new Set([...sources, ...clean])];
@@ -249,6 +252,7 @@ function setKind(value) {
   $('#fileDetails').textContent = '';
   $('#fileDetails').title = '';
   kind = value;
+  modeRevision++;
   $('#taskTitle').textContent = actionLabels[value]?.replace(/^开始/, '') || '文件转换';
   const group = ['images_pdf', 'pdf_images', 'searchable_pdf', 'extract_pdf', 'insert_images', 'document_enhance'].includes(value) ? 'pdf' : 'recognize';
   for (const button of document.querySelectorAll('.mode-tab')) {
@@ -313,12 +317,17 @@ function setProgress(percent, label) {
 
 async function chooseFile() {
   if (running) return;
-  try { setFiles(await window.ocr.chooseFile(kind)); }
-  catch (error) { setStatus(`选择文件失败：${error.message}`, 'error'); }
+  const revision = modeRevision;
+  try {
+    const paths = await window.ocr.chooseFile(kind);
+    if (revision === modeRevision && !running) setFiles(paths);
+  } catch (error) {
+    if (revision === modeRevision && !running) setStatus(`选择文件失败：${error.message}`, 'error');
+  }
 }
 
 async function start() {
-  if (!sources.length || running) return;
+  if (running || !validForMode(sources)) return;
   running = true;
   startElapsedTimer();
   updateActionLabel();
@@ -540,8 +549,9 @@ sourceCard.addEventListener('drop', event => {
 
 $('#outputDirButton').addEventListener('click', async () => {
   if (running) return;
+  const revision = modeRevision;
   const chosen = await window.ocr.chooseOutputDir();
-  if (chosen) {
+  if (chosen && !running && revision === modeRevision) {
     customOutputDir = chosen;
     invalidateResult(); updateOutputDirDisplay();
   }

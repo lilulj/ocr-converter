@@ -83,10 +83,10 @@ test('errors keep technical details folded and clear when inputs change',async t
 
 test('every different function clears selection, rows, page range and old result together',async t=>{
  const h=await harness(t),modes=['word','excel','ppt','text','searchable_pdf','images_pdf','pdf_images','extract_pdf','insert_images','document_enhance'];
- for(const from of modes)for(const to of modes.filter(value=>value!==from)){
+ for(const from of modes)for(const to of modes.filter(value=>value!==from))for(const type of ['done','error','cancelled']){
   const files=from==='insert_images'?['C:/base.pdf','C:/photo.png']:['images_pdf','document_enhance'].includes(from)?['C:/photo.png']:['C:/base.pdf'];
   h.run(`setKind(${JSON.stringify(from)});setFiles(${JSON.stringify(files)})`);
-  h.$('#pageRange').value='2-3';h.event({type:'done',output:'C:/old-result.pdf',elapsedMs:100,result:{}});
+  h.$('#pageRange').value='2-3';h.event({type,message:'RuntimeError: test failure',output:'C:/old-result.pdf',elapsedMs:100,result:{}});
   h.run(`setKind(${JSON.stringify(to)})`);
   assert.equal(h.run('sources.length'),0,`${from} -> ${to}: sources`);
   assert.equal(h.run('insertionSettings.size'),0);assert.equal(h.$('#insertRows').children.length,0);
@@ -102,4 +102,29 @@ test('clicking the current function or attempting to switch during a job keeps i
  h.run("setKind('insert_images')");assert.equal(h.run('sources.length'),2);assert.equal(h.run("insertionSettings.get('C:/photo.png').page"),4);
  assert.equal(h.$('#insertRows').children.length,2);assert.equal(h.$('#startButton').disabled,false);
  await h.run('start()');h.run("setKind('word')");assert.equal(h.run('kind'),'insert_images');assert.equal(h.run('sources.length'),2);h.event({type:'cancelled'});
+});
+
+test('removing the last image updates searchable PDF paper options immediately',async t=>{
+ const h=await harness(t);h.run("setKind('searchable_pdf');setFiles(['C:/base.pdf','C:/photo.png'])");
+ h.$('#fileListToggle').handlers.click();assert.equal(h.$('#imagesPdfOptions').hidden,false);
+ h.$('#fileList').children[1].children[2].handlers.click();assert.equal(h.$('#imagesPdfOptions').hidden,true);
+ assert.equal(h.run('sources.length'),1);assert.equal(h.$('#startButton').disabled,false);
+});
+
+test('late picker responses cannot restore files after switching away and back',async t=>{
+ const h=await harness(t);let resolve;h.api.chooseFile=()=>new Promise(r=>resolve=r);
+ const pending=h.run('chooseFile()');h.run("setKind('excel');setKind('word')");resolve(['C:/old.pdf']);await pending;
+ assert.equal(h.run('sources.length'),0);assert.equal(h.$('#selectedFile').hidden,true);
+ let finish;h.api.chooseOutputDir=()=>new Promise(r=>finish=r);
+ const directory=h.$('#outputDirButton').handlers.click();h.run("setKind('text')");finish('C:/stale');await directory;
+ assert.equal(h.run('customOutputDir'),'');
+});
+
+test('incomplete input never starts and input cannot change while conversion runs',async t=>{
+ const h=await harness(t);h.run("setKind('insert_images');setFiles(['C:/only.png'])");await h.run('start()');assert.equal(h.requests.length,0);
+ h.run("setFiles(['C:/base.pdf'])");await h.run('start()');h.run("setFiles(['C:/extra.png'])");assert.equal(h.run('sources.length'),2);h.event({type:'cancelled'});
+ for(const type of ['cancelled','error','done']){
+  h.event({type,message:'bad file',output:'C:/old.pdf',elapsedMs:10,result:{}});h.run("setKind('word');setKind('insert_images')");
+  assert.equal(h.$('#insertRows').children.length,0);assert.equal(h.$('#errorDetails').hidden,true);assert.equal(h.$('#openButton').hidden,true);assert.equal(h.$('#startButton').disabled,true);
+ }
 });

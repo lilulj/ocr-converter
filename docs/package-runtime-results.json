@@ -1,0 +1,51 @@
+{
+  "embedded_python": true,
+  "development_environment_removed": true,
+  "socket_connections_blocked": true,
+  "tests": [
+    {
+      "name": "word",
+      "status": "passed"
+    },
+    {
+      "name": "excel",
+      "status": "passed"
+    },
+    {
+      "name": "ppt",
+      "status": "passed"
+    },
+    {
+      "name": "text",
+      "status": "passed"
+    },
+    {
+      "name": "searchable_pdf",
+      "status": "passed"
+    },
+    {
+      "name": "images_pdf",
+      "status": "passed"
+    },
+    {
+      "name": "pdf_images",
+      "status": "passed"
+    },
+    {
+      "name": "extract_pdf",
+      "status": "passed"
+    },
+    {
+      "name": "insert_images",
+      "status": "passed"
+    },
+    {
+      "name": "document_enhance",
+      "status": "passed"
+    },
+    {
+      "name": "text_scan",
+      "status": "passed"
+    }
+  ]
+}

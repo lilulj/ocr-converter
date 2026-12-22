@@ -5,107 +5,107 @@
     {
       "name": "word",
       "status": "passed",
-      "seconds": 0.628
+      "seconds": 0.839
     },
     {
       "name": "excel",
       "status": "passed",
-      "seconds": 0.139
+      "seconds": 0.25
     },
     {
       "name": "ppt",
       "status": "passed",
-      "seconds": 0.204
+      "seconds": 0.281
     },
     {
       "name": "text",
       "status": "passed",
-      "seconds": 0.106
+      "seconds": 0.093
     },
     {
       "name": "searchable_pdf",
       "status": "passed",
-      "seconds": 0.075
+      "seconds": 0.109
     },
     {
       "name": "images_pdf",
       "status": "passed",
-      "seconds": 0.114
+      "seconds": 0.108
     },
     {
       "name": "pdf_images",
       "status": "passed",
-      "seconds": 0.139
+      "seconds": 0.11
     },
     {
       "name": "extract_pdf",
       "status": "passed",
-      "seconds": 0.063
+      "seconds": 0.062
     },
     {
       "name": "insert_images",
       "status": "passed",
-      "seconds": 0.062
+      "seconds": 0.063
     },
     {
       "name": "document_enhance",
       "status": "passed",
-      "seconds": 0.152
+      "seconds": 0.206
     },
     {
       "name": "all_theme_buttons",
       "status": "passed",
-      "seconds": 0.042
+      "seconds": 0.044
     },
     {
       "name": "layout_1050x720",
       "status": "passed",
-      "seconds": 0.011
+      "seconds": 0.04
     },
     {
       "name": "layout_820x600",
       "status": "passed",
-      "seconds": 0.069
+      "seconds": 0.08
     },
     {
       "name": "layout_1440x900",
       "status": "passed",
-      "seconds": 0.014
+      "seconds": 0.017
     },
     {
       "name": "toolbar_tabs_do_not_move_when_selection_changes",
       "status": "passed",
-      "seconds": 0.914
+      "seconds": 0.878
     },
     {
       "name": "all_ten_modes_share_one_sidebar_and_48px_toolbar",
       "status": "passed",
-      "seconds": 0.029
+      "seconds": 0.031
     },
     {
       "name": "dark_layout_and_theme_alignment",
       "status": "passed",
-      "seconds": 0.079
+      "seconds": 0.069
     },
     {
       "name": "eighty_long_files_keep_actions_visible",
       "status": "passed",
-      "seconds": 0.225
+      "seconds": 0.125
     },
     {
       "name": "long_insert_list_keeps_execution_anchored",
       "status": "passed",
-      "seconds": 0.027
+      "seconds": 0.015
     },
     {
       "name": "switching_functions_clears_old_files_and_reselection_converts",
       "status": "passed",
-      "seconds": 0.074
+      "seconds": 0.053
     },
     {
       "name": "error_explains_recovery_and_keeps_technical_detail",
       "status": "passed",
-      "seconds": 0.06
+      "seconds": 0.046
     }
   ]
 }
