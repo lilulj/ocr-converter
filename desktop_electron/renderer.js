@@ -143,6 +143,7 @@ function setControlsDisabled(disabled) {
   $('#pageRange').disabled = disabled;
   $('#splitEach').disabled = disabled;
   $('#imageDpi').disabled = disabled;
+  $('#imagesPaper').disabled = disabled;
   $('#wordLayout').disabled = disabled;
   $('#enhanceStyle').disabled = disabled;
   $('#outputDirButton').disabled = disabled;
@@ -208,6 +209,7 @@ function setKind(value) {
   $('#insertOptions').hidden = value !== 'insert_images';
   $('#pageOptions').hidden = value !== 'extract_pdf';
   $('#dpiOptions').hidden = value !== 'pdf_images';
+  $('#imagesPdfOptions').hidden = value !== 'images_pdf';
   $('#enhanceOptions').hidden = value !== 'document_enhance';
   if (sources.length && !validForMode(sources)) {
     sources = [];
@@ -224,12 +226,12 @@ function setKind(value) {
   }
   $('#modeHint').textContent = {
     document_enhance: '手机拍的纸张偏黑、有阴影？自动提亮纸面、淡化灰底；彩色模式保留印章，黑白模式突出文字',
-    insert_images: '先添加一个 PDF 和图片，再为每张图片选择位置；原文件保留，图片等比例居中放在新增页面上',
+    insert_images: '每张图片新增一页，匹配指定原页面的纸张尺寸；等比例缩放居中，不拉伸、不裁剪，四周留白',
     word: '原生 PDF 保留原版式；扫描件/图片默认「原版精排」，仅输出 1 份高保真可编辑 Word',
     excel: '图片转 Excel 已支持，适合有清晰表格的文件',
     ppt: 'PPT 文字框可编辑；表格和图形需人工核对',
     text: '识别后可预览、复制全部文字，也会保存 TXT',
-    images_pdf: '可一次选多张图片，按文件名顺序合成',
+    images_pdf: '图片统一为 A4 页面，按文件名顺序排列；等比例缩放居中，不拉伸、不裁剪。可选纵向或横向',
     pdf_images: '每页导出一张 PNG，可在下方选择 150 / 200 / 300 DPI',
     searchable_pdf: '保留原页面，添加可搜索的文字层',
     extract_pdf: '页码留空时处理全部页面；可拆成单页或提取为一个 PDF',
@@ -285,6 +287,7 @@ async function start() {
   setProgress(null, '正在启动');
   try {
     const options = {};
+    if (kind === 'images_pdf') options.paper = $('#imagesPaper').value;
     if (kind === 'document_enhance') options.enhance_style = $('#enhanceStyle').value;
     if (kind === 'insert_images') options.insertions = sources.slice(1).map(source => insertionSettings.get(source));
     if (customOutputDir) options.output_dir = customOutputDir;

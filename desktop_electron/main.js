@@ -419,6 +419,11 @@ ipcMain.handle('ocr:convert', (_event, request) => {
   const output = batch ? (customOutDir || path.dirname(ordered[0])) : nextOutput(ordered[0], suffix, extension, reserved, customOutDir);
 
   const workerOptions = {};
+  if (kind === 'images_pdf') {
+    const paper = options.paper ?? 'a4_portrait';
+    if (!['a4_portrait', 'a4_landscape'].includes(paper)) return { ok: false, error: '请选择 A4 纵向或 A4 横向。' };
+    workerOptions.paper = paper;
+  }
   if (kind === 'document_enhance') {
     if (!['color', 'bw'].includes(options.enhance_style)) return { ok: false, error: '请选择文档增强效果。' };
     workerOptions.enhance_style = options.enhance_style;
