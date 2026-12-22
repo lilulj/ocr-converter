@@ -3,6 +3,7 @@ __pycache__/
 *.py[cod]
 node_modules/
 models/
+dev.local.json
 desktop_build/
 desktop_dist/
 runtime_seed/

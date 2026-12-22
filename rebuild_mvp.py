@@ -44,7 +44,8 @@ Progress = Callable[[int | None, str], None]
 
 def bundled_models() -> Path | None:
     """Use models installed next to the worker, without a network fallback."""
-    root = Path(__file__).resolve().parent / "models" / "official_models"
+    root = (Path(os.environ["OCR_DEV_MODELS"]) if os.environ.get("OCR_DEV_MODELS")
+            else Path(__file__).resolve().parent / "models" / "official_models")
     return root if root.is_dir() else None
 
 

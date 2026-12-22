@@ -24,6 +24,12 @@ function rootDir() {
 }
 
 function resolveWorkerPaths() {
+  if (process.env.OCR_DEV_SOURCE && process.env.OCR_DEV_PYTHON) {
+    const source = path.resolve(process.env.OCR_DEV_SOURCE);
+    const runtime = path.resolve(process.env.OCR_DEV_PYTHON);
+    const script = path.join(source, 'worker_cli.py');
+    return fs.existsSync(runtime) && fs.existsSync(script) ? { cwd: source, runtime, script } : null;
+  }
   const root = rootDir();
   const installedRuntime = path.join(root, 'runtime', 'python.exe');
   const installedScript = path.join(root, 'app', 'worker_cli.py');
@@ -37,6 +43,10 @@ function resolveWorkerPaths() {
     return { cwd: devRoot, runtime: devRuntime, script: devScript };
   }
   return null;
+}
+
+if (process.env.OCR_DEV_SOURCE && process.env.OCR_DEV_DATA) {
+  app.setPath('userData', path.join(process.env.OCR_DEV_DATA, 'preferences'));
 }
 
 function killWorkerProcess() {

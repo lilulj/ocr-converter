@@ -33,7 +33,8 @@ def setup_offline_env() -> None:
     os.environ["PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK"] = "True"
     os.environ["HF_HUB_OFFLINE"] = "1"
     os.environ["TRANSFORMERS_OFFLINE"] = "1"
-    common_data = Path(os.environ.get("PROGRAMDATA", r"C:\ProgramData")) / "OCRConverter"
+    common_data = (Path(os.environ["OCR_DEV_DATA"]) if os.environ.get("OCR_DEV_DATA")
+                   else Path(os.environ.get("PROGRAMDATA", r"C:\ProgramData")) / "OCRConverter")
     cache_dir = common_data / "cache"
     work_dir = common_data / "work"
     cache_dir.mkdir(parents=True, exist_ok=True)
